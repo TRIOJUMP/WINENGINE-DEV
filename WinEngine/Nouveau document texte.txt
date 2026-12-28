@@ -1,0 +1,1 @@
+cmake --build build --target WinEngineFull -j && copy /Y build\lib\*.a dist\WinEngine\bin\ && xcopy /Y /I /E include\win dist\WinEngine\include\win\

@@ -1,0 +1,33 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "winengine-ucrt64",
+      "displayName": "WinEngine - MinGW UCRT64",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_COMPILER": "C:/msys64/ucrt64/bin/g++.exe",
+        "CMAKE_MAKE_PROGRAM": "C:/msys64/ucrt64/bin/ninja.exe",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "WINENGINE_MINGW_ROOT": "C:/msys64/ucrt64",
+        "WINENGINE_THIRD_PARTY_PREFIX": "${sourceDir}/third_party/install",
+        "WINENGINE_ENABLE_SPINE": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "winengine-ucrt64",
+      "displayName": "Build WinEngine - MinGW UCRT64",
+      "configurePreset": "winengine-ucrt64",
+      "configuration": "Release"
+    }
+  ]
+}

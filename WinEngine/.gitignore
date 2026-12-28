@@ -1,0 +1,14 @@
+build/
+dist/
+logs/
+*.zip
+*.tar.bz2
+*.onnx
+*.exe
+*.dll
+*.a
+*.lib
+imgui.ini
+third_party/sources/
+third_party/install/
+assets/voices/

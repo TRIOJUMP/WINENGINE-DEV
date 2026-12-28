@@ -1,0 +1,34 @@
+WinEngine - dependances du projet source
+
+Compilation :
+  Windows 64 bits, MSYS2 UCRT64, MinGW-w64, CMake et Ninja.
+  Le projet utilise C++17. Configurer et compiler depuis sa racine avec :
+
+  cmake --preset winengine-ucrt64
+  cmake --build --preset winengine-ucrt64 --parallel 4
+
+Les bibliotheques tierces utilisees par le projet sont installees sous
+third_party\install et dans le prefix MSYS2 UCRT64 indique par
+WINENGINE_MINGW_ROOT. Le preset winengine-ucrt64 configure ces chemins.
+
+GGPO :
+  La source GGPO est fournie sous
+  third_party\sources\ggpo-7ddadef8546a7d99ff0b3530c6056bc8ee4b9c0a.
+  WINENGINE_ENABLE_GGPO est active par defaut; la bibliotheque est compilee
+  puis fusionnee dans libWinEngine.a. Pour desactiver l'integration :
+  -DWINENGINE_ENABLE_GGPO=OFF
+
+Epic Online Services (EOS) :
+  Le SDK officiel EOS n'est pas distribue avec le projet. Le telecharger depuis
+  Epic Developer Portal et fournir le chemin local du dossier SDK contenant
+  Include, Lib et Bin. EOS est desactive par defaut; pour l'activer :
+
+  cmake --preset winengine-ucrt64 -DWINENGINE_ENABLE_EOS=ON -DWINENGINE_EOS_SDK_ROOT="C:/chemin/vers/SDK"
+  cmake --build --preset winengine-ucrt64 --parallel 4
+
+Pour une application cliente qui utilise EOS, lier
+EOSSDK-Win64-Shipping.lib apres libWinEngine.a et deployer
+EOSSDK-Win64-Shipping.dll avec l'executable. L'import library et la DLL ne
+peuvent pas etre fusionnees dans libWinEngine.a. EOSManager::login,
+createLobby et joinLobby restent provisoires; l'authentification et les salons
+ne sont pas implementes. Ne jamais ajouter des secrets Epic au depot.

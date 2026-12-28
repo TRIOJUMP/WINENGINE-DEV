@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "name": "idle",
+  "sheet": "idle-sheet.png",
+  "loop": true,
+  "frames": [
+    {
+      "x": 0,
+      "y": 0,
+      "w": 16,
+      "h": 16,
+      "duration": 0.45,
+      "pivotX": 0.5,
+      "pivotY": 1.0,
+      "tags": ["idle"]
+    },
+    {
+      "x": 16,
+      "y": 0,
+      "w": 16,
+      "h": 16,
+      "duration": 0.45,
+      "pivotX": 0.5,
+      "pivotY": 1.0,
+      "tags": ["idle"]
+    }
+  ]
+}

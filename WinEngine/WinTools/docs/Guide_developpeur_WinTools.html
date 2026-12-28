@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guide du développeur — WinTools</title>
+  <style>
+    :root {
+      --ink: #192334;
+      --muted: #5d6b7d;
+      --paper: #f4f7fb;
+      --card: #fff;
+      --line: #d8e0eb;
+      --blue: #1769aa;
+      --navy: #10263e;
+      --teal: #078b8d;
+      --gold: #edb647;
+      --code: #101a28;
+      --code-ink: #e5edf7;
+      --soft-blue: #eaf3fb;
+      --soft-teal: #e6f6f3;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font: 15px/1.66 "Segoe UI", Arial, sans-serif;
+    }
+    .layout { display: grid; grid-template-columns: 268px minmax(0, 1fr); min-height: 100vh; }
+    nav {
+      position: sticky; top: 0; height: 100vh; overflow: auto;
+      padding: 26px 18px; color: #d9e7f5; background: var(--navy);
+      border-right: 4px solid var(--teal);
+    }
+    nav .brand { color: white; font-size: 20px; font-weight: 800; letter-spacing: .12em; }
+    nav .sub { margin: 1px 0 22px; color: #92b0cc; font-size: 12px; }
+    nav a { display: block; padding: 5px 9px; color: #d5e3f1; text-decoration: none; border-radius: 6px; font-size: 13px; }
+    nav a:hover { color: white; background: #203e5d; }
+    nav .group { margin: 17px 0 4px; color: #62d0c4; font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+    main { width: min(1140px, 100%); margin: 0 auto; padding: 36px clamp(20px, 5vw, 72px) 80px; }
+    .cover {
+      position: relative; min-height: 430px; overflow: hidden; padding: 55px;
+      color: white; background: linear-gradient(128deg, #10263e 4%, #174d74 62%, #078b8d 115%);
+      border-radius: 22px; box-shadow: 0 18px 50px #18365024;
+    }
+    .cover:after {
+      content: ""; position: absolute; right: -70px; bottom: -110px; width: 370px; height: 370px;
+      border: 1px solid #ffffff40; border-radius: 45%; transform: rotate(30deg);
+      box-shadow: 0 0 0 35px #ffffff0b, 0 0 0 80px #ffffff0b, 0 0 0 128px #ffffff0b;
+    }
+    .eyebrow { color: #79dfd1; font-size: 12px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; }
+    h1 { max-width: 740px; margin: 18px 0; font-size: clamp(38px, 6vw, 64px); line-height: 1.06; letter-spacing: -.035em; }
+    .cover p { max-width: 650px; color: #d7e8f6; font-size: 18px; }
+    .cover .edition { position: absolute; bottom: 30px; color: #bcd4e7; font-size: 12px; }
+    .cover svg { position: absolute; right: 28px; bottom: 28px; width: min(40%, 390px); height: auto; opacity: .96; }
+    .lead { max-width: 780px; margin: 28px 0 35px; color: var(--muted); font-size: 18px; }
+    .section { margin: 54px 0; scroll-margin-top: 25px; }
+    h2 { margin: 0 0 20px; padding-bottom: 9px; font-size: 29px; letter-spacing: -.02em; border-bottom: 2px solid var(--line); }
+    h2 .num { margin-right: 10px; color: var(--teal); font-size: 14px; letter-spacing: .08em; }
+    h3 { margin: 26px 0 9px; color: #153b5b; font-size: 19px; }
+    p { margin: 9px 0 13px; }
+    .card { margin: 18px 0; padding: 21px 24px; background: var(--card); border: 1px solid var(--line); border-radius: 13px; box-shadow: 0 5px 18px #203b5310; }
+    .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .tile { padding: 17px; background: var(--card); border: 1px solid var(--line); border-radius: 11px; }
+    .tile b { display: block; margin-bottom: 5px; color: var(--blue); }
+    .callout { margin: 17px 0; padding: 15px 19px; background: var(--soft-blue); border-left: 5px solid var(--blue); border-radius: 0 9px 9px 0; }
+    .callout.teal { background: var(--soft-teal); border-color: var(--teal); }
+    .callout.warn { background: #fff6e5; border-color: var(--gold); }
+    .diagram { margin: 22px 0; padding: 18px; background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+    .diagram svg { display: block; width: 100%; height: auto; }
+    pre {
+      overflow: auto; margin: 14px 0; padding: 19px 21px; color: var(--code-ink);
+      background: var(--code); border: 1px solid #273b52; border-radius: 11px;
+      font: 12.5px/1.62 "Cascadia Code", Consolas, monospace; tab-size: 4;
+    }
+    code { font-family: "Cascadia Code", Consolas, monospace; font-size: .92em; }
+    p code, li code, td code { padding: 1px 5px; color: #07558a; background: #e8f1f8; border-radius: 4px; }
+    table { width: 100%; margin: 16px 0; border-collapse: collapse; background: #fff; border-radius: 9px; overflow: hidden; }
+    th, td { padding: 11px 13px; vertical-align: top; text-align: left; border-bottom: 1px solid var(--line); }
+    th { color: #fff; background: #183c5b; font-size: 12px; letter-spacing: .04em; }
+    tr:last-child td { border-bottom: 0; }
+    ul, ol { padding-left: 23px; }
+    li { margin: 5px 0; }
+    .tag { display: inline-block; margin: 2px 4px 2px 0; padding: 3px 8px; color: #075d63; background: #ddf3ef; border-radius: 20px; font-size: 12px; font-weight: 700; }
+    .path { color: #245477; font-family: Consolas, monospace; font-size: 13px; }
+    .footer { margin-top: 75px; padding-top: 15px; color: var(--muted); border-top: 1px solid var(--line); font-size: 12px; }
+    @media(max-width: 900px) {
+      .layout { display: block; }
+      nav { position: relative; width: 100%; height: auto; }
+      nav a { display: inline-block; }
+      main { padding: 22px 16px 48px; }
+      .cover { min-height: 380px; padding: 34px 27px; }
+      .cover svg { width: 35%; }
+      .grid2, .grid3 { grid-template-columns: 1fr; }
+    }
+    @page { size: A4; margin: 17mm 16mm 18mm; }
+    @media print {
+      body { background: #fff; font-size: 10.5pt; }
+      .layout { display: block; }
+      nav { display: none; }
+      main { width: 100%; padding: 0; }
+      .cover { min-height: 250mm; padding: 24mm 17mm; border-radius: 0; box-shadow: none; break-after: page; }
+      .cover h1 { font-size: 40pt; }
+      .cover svg { width: 75mm; }
+      .section { margin: 0 0 13mm; break-before: page; }
+      .section:first-of-type { break-before: auto; }
+      h2, h3 { break-after: avoid; }
+      pre, table, .diagram, .tile { break-inside: avoid; }
+      .card { box-shadow: none; }
+      a { color: inherit; text-decoration: none; }
+      .footer { break-before: avoid; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <nav aria-label="Sommaire">
+    <div class="brand">WINTOOLS</div>
+    <div class="sub">Guide développeur · édition 1</div>
+    <div class="group">Prise en main</div>
+    <a href="#mission">1. Mission et limites</a>
+    <a href="#architecture">2. Architecture</a>
+    <a href="#demarrer">3. Compiler et démarrer</a>
+    <a href="#workflow">4. Flux de travail</a>
+    <div class="group">Édition</div>
+    <a href="#preview">5. Aperçu et timeline</a>
+    <a href="#cutter">6. Découper une spritesheet</a>
+    <a href="#boxes">7. Boxes et grille</a>
+    <a href="#backgrounds">8. Fonds et icônes</a>
+    <a href="#palette">9. Palettes et API C++</a>
+    <div class="group">Développement</div>
+    <a href="#modules">10. Ajouter un panneau</a>
+    <a href="#cpp">11. Parcours C++</a>
+    <a href="#bibliotheques">12. Bibliothèques utilisées</a>
+    <a href="#depannage">13. Dépannage et limites</a>
+  </nav>
+  <main>
+    <header class="cover">
+      <div class="eyebrow">Manuel de conception et d’implémentation</div>
+      <h1>Créer des outils 2D avec WinTools</h1>
+      <p>Un guide pratique pour comprendre l’éditeur, traiter spritesheets, animations, palettes et boxes, puis contribuer au code sans mélanger l’application à l’API du moteur.</p>
+      <div class="edition">WinEngine · documentation française · 26 décembre 2026</div>
+      <svg viewBox="0 0 440 230" role="img" aria-label="Illustration d’une timeline de sprites et de boîtes">
+        <rect x="10" y="12" width="420" height="208" rx="18" fill="#0c2033" stroke="#a8d8e8" stroke-opacity=".5"/>
+        <rect x="29" y="30" width="382" height="128" rx="9" fill="#1b344b"/>
+        <rect x="55" y="53" width="80" height="82" rx="5" fill="#438bd0"/>
+        <rect x="145" y="53" width="80" height="82" rx="5" fill="#eb704c"/>
+        <rect x="235" y="53" width="80" height="82" rx="5" fill="#50b69b"/>
+        <rect x="325" y="53" width="58" height="82" rx="5" fill="#e8bc51"/>
+        <rect x="68" y="70" width="54" height="49" fill="none" stroke="#fff" stroke-width="2"/>
+        <rect x="82" y="82" width="28" height="25" fill="#f25a64" fill-opacity=".35" stroke="#ff7e7e" stroke-width="2"/>
+        <rect x="29" y="171" width="88" height="31" rx="5" fill="#234a68" stroke="#75d2c6"/>
+        <rect x="124" y="171" width="88" height="31" rx="5" fill="#234a68" stroke="#75d2c6"/>
+        <rect x="219" y="171" width="88" height="31" rx="5" fill="#234a68" stroke="#75d2c6"/>
+        <rect x="314" y="171" width="97" height="31" rx="5" fill="#235b69" stroke="#edc261" stroke-width="2"/>
+      </svg>
+    </header>
+
+    <p class="lead">WinTools est une application de bureau séparée du jeu. Elle organise le travail d’animation 2D autour d’une image source, d’une timeline, d’outils de découpe et de panneaux de propriétés. Les assets runtime restent chargeables par le moteur sans lancer l’éditeur.</p>
+
+    <section class="section" id="mission">
+      <h2><span class="num">01</span>Mission, périmètre et principes</h2>
+      <p>Le premier objectif de WinTools est d’accélérer la préparation de personnages 2D : repérer les frames, régler leur durée et pivot, dessiner des hitboxes/hurtboxes, préparer des palettes et exporter des images découpées.</p>
+      <div class="grid3">
+        <div class="tile"><b>Application dédiée</b>Le programme et ses panneaux vivent sous <code>WinTools/</code>. Ils ne sont ni un sous-système de jeu ni une copie dans l’API publiée.</div>
+        <div class="tile"><b>Runtime réutilisable</b>Les structures animation/palette consommées par un jeu restent sous <code>include/win/</code> et <code>src/win/</code>.</div>
+        <div class="tile"><b>Formats neutres</b>Les documents WinTools sont indépendants de MUGEN/IKEMEN. Aucun format de plugins/extensions n’est fixé dans ce guide.</div>
+      </div>
+      <div class="callout warn"><b>Frontière de conception.</b> Les extensions chargeables par l’éditeur demandent une décision séparée sur la sécurité, le cycle de vie, la compatibilité et le format. L’application offre une architecture interne modulaire, sans loader ni contrat de plugin.</div>
+      <p>Les suffixes <code>.wta.json</code>, <code>.wtproject.json</code> et <code>.wtpal.json</code> désignent respectivement des documents d’animation, de projet et de palette. Ce sont des données JSON éditables, pas des paquets exécutables d’extension. Aucun loader de plugin n’est livré.</p>
+      <p><b>Direction possible, non livrée :</b> l’architecture pourra accueillir plus tard un éditeur de scènes/dialogues et d’écrans ou de screenpack. Ce sont des phases de conception et d’implémentation distinctes. Un système d’extensions avec interpréteur/loader est également reporté jusqu’à la décision sur son contrat, sa sécurité et sa compatibilité; aucun de ces modules n’est présent dans le MVP.</p>
+    </section>
+
+    <section class="section" id="architecture">
+      <h2><span class="num">02</span>Architecture : éditeur d’un côté, moteur de l’autre</h2>
+      <p>La fenêtre WinTools utilise SFML pour la fenêtre, les textures et l’image, Dear ImGui pour les panneaux, et ImGui-SFML pour faire le pont de rendu. Le code d’édition appelle le cutter existant et construit un document sérialisable. Un jeu utilise uniquement les structures/API runtime nécessaires.</p>
+      <div class="diagram">
+        <svg viewBox="0 0 940 280" role="img" aria-label="Architecture des dépendances WinTools et WinEngine">
+          <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#36859c"/></marker></defs>
+          <rect x="24" y="45" width="274" height="183" rx="14" fill="#eaf3fb" stroke="#3c7eac" stroke-width="2"/>
+          <text x="48" y="78" font-size="19" font-weight="700" fill="#173957">Application WinTools</text>
+          <text x="48" y="112" font-size="14" fill="#314b62">Home · fichiers récents</text>
+          <text x="48" y="138" font-size="14" fill="#314b62">Panneaux Cutter / Palette / Fonds</text>
+          <text x="48" y="164" font-size="14" fill="#314b62">Preview · timeline · boxes</text>
+          <text x="48" y="195" font-size="13" fill="#617385">WinToolsMain.cpp · FrameExporter.cpp</text>
+          <rect x="361" y="68" width="235" height="136" rx="14" fill="#e6f6f3" stroke="#078b8d" stroke-width="2"/>
+          <text x="387" y="101" font-size="18" font-weight="700" fill="#12605c">API partagée</text>
+          <text x="387" y="133" font-size="14" fill="#314b62">AnimationSystem</text>
+          <text x="387" y="158" font-size="14" fill="#314b62">AnimationDocument</text>
+          <text x="387" y="182" font-size="14" fill="#314b62">PaletteAsset</text>
+          <rect x="660" y="45" width="250" height="183" rx="14" fill="#fff6e5" stroke="#d8a234" stroke-width="2"/>
+          <text x="687" y="78" font-size="19" font-weight="700" fill="#634a18">Jeu WinEngine</text>
+          <text x="687" y="112" font-size="14" fill="#51472f">Charge l’image / l’animation</text>
+          <text x="687" y="138" font-size="14" fill="#51472f">Applique palette CPU ou GLSL</text>
+          <text x="687" y="164" font-size="14" fill="#51472f">Utilise ses propres règles de jeu</text>
+          <text x="687" y="195" font-size="13" fill="#71674e">Aucune dépendance à l’éditeur</text>
+          <path d="M298 132 L353 132" stroke="#36859c" stroke-width="3" marker-end="url(#arrow)"/>
+          <path d="M596 132 L652 132" stroke="#36859c" stroke-width="3" marker-end="url(#arrow)"/>
+        </svg>
+      </div>
+      <table>
+        <thead><tr><th>Zone</th><th>Responsabilité</th><th>Emplacement</th></tr></thead>
+        <tbody>
+          <tr><td>Interface et état de session</td><td>Navigation, dialogues de fichiers, dessin ImGui, sélection, interaction</td><td><span class="path">WinTools/</span></td></tr>
+          <tr><td>Format et adaptateur runtime</td><td>Validation, JSON d’animation/palette, conversion vers les types moteur</td><td><span class="path">include/win/Tools/</span><br><span class="path">src/win/Tools/</span></td></tr>
+          <tr><td>Cutter existant</td><td>Découpe Grid, RowByRow, ColumnByColumn, Free et ConnectedComponents</td><td><span class="path">include/win/Animation/</span></td></tr>
+          <tr><td>Sorties</td><td>PNG de frames et documents JSON séparés</td><td>Dossier choisi par l’utilisateur</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="section" id="demarrer">
+      <h2><span class="num">03</span>Compiler et démarrer</h2>
+      <p>Le dépôt utilise CMake, C++17, SFML 3, Dear ImGui/ImGui-SFML et les dépendances déjà configurées pour WinEngine. Configurez le dépôt comme d’habitude, puis construisez les cibles demandées :</p>
+      <pre><code>cmake -S . -B build
+cmake --build build --target WinTools
+cmake --build build --target WinToolsAssetTests
+ctest --test-dir build --output-on-failure</code></pre>
+      <p>L’exécutable est produit directement sous <code>WinTools/WinTools.exe</code>, en dehors de <code>build/</code>. Ouvrez-le sans argument pour afficher l’accueil, ou donnez une image en argument :</p>
+      <pre><code>WinTools\WinTools.exe
+WinTools\WinTools.exe "C:\Art\hero-sheet.png"</code></pre>
+      <div class="callout teal">Le target <code>WinTools</code> est un exécutable séparé. Il lie WinEngine pour réutiliser ses types et ses bibliothèques; il n’ajoute pas d’interface d’édition dans le runtime du jeu.</div>
+    </section>
+
+    <section class="section" id="workflow">
+      <h2><span class="num">04</span>Flux de travail : ouvrir, découper, exporter</h2>
+      <ol>
+        <li>Depuis l’accueil, choisissez <b>Create new project</b> pour démarrer un projet vide, ou ouvrez un projet, une image, un document animation, ou un groupe d’images ordonné. <b>Clear recent files</b> efface l’historique persistant sans supprimer les fichiers source.</li>
+        <li>Le panneau <b>Animation</b> reste visible séparément de l’onglet <b>Cutter</b>; il liste les clips nommés et chacun conserve ses propres frames. Dans <b>Cutter</b>, les lignes et colonnes demandées sont appliquées même si les anciennes dimensions de cellule étaient trop grandes; l’aperçu indique le nombre de frames détectées.</li>
+        <li>Appuyez sur <b>Cut frames</b>. La timeline reçoit les rectangles, avec une durée par défaut modifiable.</li>
+        <li>Sélectionnez une frame, ajustez nom/durée/pivot et éditez ses formes depuis le panneau de propriétés. La géométrie utilise directement <code>win::physic::CollisionShapeData</code> et ses types Box, Circle, Capsule, Polygon, Line et Point; déplacer ou redimensionner une forme met à jour les dimensions runtime sauvegardées.</li>
+        <li><b>Export frames</b> ouvre <i>Enregistrer sous</i>. Le nom choisi devient le préfixe des PNG réels, par exemple <code>walk.png → walk_000.png, walk_001.png</code>.</li>
+        <li><b>Save project as…</b> enregistre plusieurs clips nommés et les palettes choisies dans un projet <code>.wtproject.json</code>. <b>Save animation as…</b> reste disponible pour un document de clip seul.</li>
+      </ol>
+      <table>
+        <thead><tr><th>Commande</th><th>Résultat</th><th>Annulation</th></tr></thead>
+        <tbody>
+          <tr><td>Open sprite sheet</td><td>Charge la source dans preview et cutter; ajoute le fichier aux récents.</td><td>Ferme la boîte, l’état courant est conservé.</td></tr>
+          <tr><td>Export frames</td><td>Écrit une image PNG par rectangle, sous le dossier et le préfixe choisis.</td><td>Ferme la boîte sans créer de sortie.</td></tr>
+          <tr><td>Save animation As</td><td>Écrit le document versionné dans le chemin choisi.</td><td>Ne modifie pas le chemin courant.</td></tr>
+          <tr><td>Save palette As</td><td>Écrit les remplacements et leurs couleurs sources si présentes.</td><td>Ne modifie pas le fichier palette courant.</td></tr>
+        </tbody>
+      </table>
+      <p>Les éléments récemment ouverts sont conservés localement dans le profil Windows, sous <code>%LOCALAPPDATA%\WinEngine\WinTools\recent.json</code>. Le fichier ne contient que des chemins et préférences UI.</p>
+    </section>
+
+    <section class="section" id="preview">
+      <h2><span class="num">05</span>Aperçu animé et timeline</h2>
+      <p>Le panneau <b>Animation</b> liste les clips nommés d’un projet et propose une lecture par clip, la création d’un clip et l’option <b>Onion skin</b>. Chaque clip garde sa timeline, ses frames et ses tags. Le grand canvas affiche la frame sélectionnée et la timeline sa durée. <b>Play/Pause</b>, <b>Previous</b>, <b>Next</b> et <kbd>Espace</kbd> font défiler les frames. Les pivots de chaque frame sont alignés sur la même origine et ligne de sol afin que les clips restent au même emplacement. Les tags sont des labels copiés dans <code>win::Animation::tags</code>, pas des événements de gameplay.</p>
+      <div class="grid2">
+        <div class="card"><h3>À surveiller</h3><ul><li>Une durée nulle est ramenée à une valeur positive pour la lecture.</li><li>La sélection manuelle arrête la lecture et remet le temps écoulé à zéro.</li><li>Chaque clic de frame actualise le panneau propriétés.</li></ul></div>
+        <div class="card"><h3>Coordonnées et navigation</h3><p>Le rectangle de frame est exprimé en pixels de la spritesheet. Les boxes sont en coordonnées locales à la frame, ce qui les garde alignées quand la découpe change de position.</p><p>La molette zoome autour du pointeur; le bouton central ou droit déplace librement le canvas. <b>Reset view</b> revient au cadrage adapté. La géométrie du document reste en pixels d’origine.</p></div>
+      </div>
+    </section>
+
+    <section class="section" id="cutter">
+      <h2><span class="num">06</span>Cutter : modes et paramètres</h2>
+      <p>WinTools réutilise <code>SpriteSheetCutter</code>, il ne recrée pas les algorithmes de détection. La largeur, hauteur, lignes, colonnes, marge et padding possèdent des boutons +/−, en plus de leur champ numérique; les valeurs restent dans les bornes utiles de l’image. Avec <b>Show live cut preview</b>, les rectangles détectés sont dessinés sur la spritesheet dès qu’un paramètre change, sans remplacer les frames de l’animation. Cliquez <b>Cut spritesheet</b> pour appliquer le résultat à la timeline.</p>
+      <table>
+        <thead><tr><th>Mode</th><th>Usage courant</th><th>Contrôles importants</th></tr></thead>
+        <tbody>
+          <tr><td>Grid</td><td>Cases régulières, poses d’un atlas</td><td>Largeur, hauteur, lignes, colonnes, margin, padding</td></tr>
+          <tr><td>RowByRow</td><td>Parcours ligne après ligne</td><td>Hauteur de frame, marges, détection alpha</td></tr>
+          <tr><td>ColumnByColumn</td><td>Parcours colonne après colonne</td><td>Largeur, détection alpha, marges</td></tr>
+          <tr><td>Free</td><td>Contenu réparti sans grille fixe</td><td>Offsets, alpha/couleur de séparation</td></tr>
+          <tr><td>ConnectedComponents</td><td>Sprites opaques séparés par transparence</td><td>Seuil alpha, taille minimale, tri</td></tr>
+        </tbody>
+      </table>
+      <div class="callout"><b>Conseil.</b> Commencez par Grid quand les cellules sont régulières. Pour des dessins isolés sur fond transparent, essayez ConnectedComponents. Si aucune frame n’est trouvée, inspectez le mode, la taille minimale et le seuil alpha.</div>
+    </section>
+
+    <section class="section" id="boxes">
+      <h2><span class="num">07</span>Boxes, sélection, poignées et grille</h2>
+      <p>Les rectangles sauvegardés sont des <code>FrameShape</code> associés à une frame. Les sémantiques sont extensibles : <span class="tag">hitbox</span><span class="tag">hurtbox</span><span class="tag">pushbox</span><span class="tag">platform_collision</span><span class="tag">interactive_zone</span> et <span class="tag">custom</span>.</p>
+      <div class="diagram">
+        <svg viewBox="0 0 860 255" role="img" aria-label="Poignées d’une box et grille de snap">
+          <rect x="20" y="15" width="820" height="220" rx="12" fill="#f7f9fc" stroke="#cad6e3"/>
+          <g stroke="#dbe4ee" stroke-width="1">
+            <path d="M60 25V225 M100 25V225 M140 25V225 M180 25V225 M220 25V225 M260 25V225 M300 25V225 M340 25V225 M380 25V225 M420 25V225 M460 25V225 M500 25V225 M540 25V225 M580 25V225 M620 25V225 M660 25V225 M700 25V225 M740 25V225 M780 25V225"/>
+            <path d="M35 55H825 M35 95H825 M35 135H825 M35 175H825 M35 215H825"/>
+          </g>
+          <rect x="220" y="55" width="360" height="120" rx="2" fill="#e74d5a" fill-opacity=".14" stroke="#c93447" stroke-width="4"/>
+          <g fill="#fff" stroke="#c93447" stroke-width="3">
+            <rect x="213" y="48" width="14" height="14"/><rect x="393" y="48" width="14" height="14"/><rect x="573" y="48" width="14" height="14"/>
+            <rect x="573" y="108" width="14" height="14"/><rect x="573" y="168" width="14" height="14"/><rect x="393" y="168" width="14" height="14"/>
+            <rect x="213" y="168" width="14" height="14"/><rect x="213" y="108" width="14" height="14"/>
+          </g>
+          <text x="260" y="117" fill="#84333a" font-size="18" font-weight="700">hurtbox · frame-local</text>
+          <text x="625" y="92" fill="#42576c" font-size="15">Déplacement</text>
+          <text x="625" y="117" fill="#42576c" font-size="15">par le centre</text>
+          <text x="625" y="156" fill="#42576c" font-size="15">Redimensionnement</text>
+          <text x="625" y="181" fill="#42576c" font-size="15">par les 8 poignées</text>
+        </svg>
+      </div>
+      <ol><li>Ajoutez une shape dans les propriétés et choisissez sa sémantique.</li><li>Cliquez dans le rectangle pour le sélectionner et le déplacer; sélectionnez un bord ou une poignée pour changer largeur/hauteur.</li><li>Activez <b>Snap</b>, puis choisissez la taille de grille en pixels. La grille peut être affichée/masquée séparément.</li></ol>
+      <p>Le snap est appliqué aux coordonnées de l’asset, pas aux pixels écran. Les rectangles sont bornés aux dimensions de la frame et conservent une taille minimale non nulle.</p>
+    </section>
+
+    <section class="section" id="backgrounds">
+      <h2><span class="num">08</span>Fonds de preview et icônes personnalisées</h2>
+      <h3>Fonds</h3>
+      <p>Le panneau <b>Background</b> permet un fond uni, une grille de preview réglable, ou une image choisie au moyen d’un dialogue Windows. Il s’agit d’un fond de travail visuel; l’export PNG de frames ne fusionne pas le fond de preview dans les sprites.</p>
+      <h3>Settings et axes de référence</h3>
+      <p>Le panneau <b>Settings</b> contrôle les axes X/Y, leur couleur, la position horizontale de l’origine et la ligne de sol. La position de l’origine sert d’ancrage aux pivots des frames; les clips gardent ainsi la même référence pendant la lecture.</p>
+      <h3>Icônes UI</h3>
+      <p>Le panneau <b>Icons</b> associe des PNG locaux aux commandes Open, Cut, Export et Save. Les chemins sont enregistrés dans les préférences utilisateur; une icône absente est simplement omise, sans casser la commande correspondante.</p>
+      <div class="callout teal">Le point d’extension actuel est interne à l’exécutable : une liste de panneaux et des callbacks. Un chargement de code tiers n’est pas activé et aucun contrat de compatibilité n’est promis.</div>
+    </section>
+
+    <section class="section" id="palette">
+      <h2><span class="num">09</span>Palettes : édition et consommation C++</h2>
+      <p>L’ouverture d’une image extrait et affiche automatiquement jusqu’à 256 vraies couleurs distinctes. Les palettes ont un nom; ajoutez-en plusieurs au projet, sélectionnez-les dans la liste, échangez deux entrées ou réinitialisez le palette swap vers les couleurs par défaut de l’image.</p>
+      <p>Une <code>sf::Texture</code> est une ressource GPU, pas une image de pixels modifiable directement. Pour l’aperçu CPU, WinTools copie la texture en <code>sf::Image</code> seulement quand l’image ou la palette change, remappe les pixels puis téléverse une texture de preview mise en cache. Le jeu peut à la place utiliser le shader GLSL fourni sans copie CPU.</p>
+      <p>Le format <code>wintools.palette</code> reste versionné. Le champ optionnel <code>sourceColors</code> permet une correspondance couleur RGB/RGBA directe. S’il est absent, le mode indexé historique interprète le canal rouge comme l’indice de palette, ce qui convient aux textures grayscale/index.</p>
+      <pre><code>win::tools::PaletteAsset palette;
+std::string error;
+if (!palette.load("assets/palettes/night.wtpal.json", &amp;error))
+    throw std::runtime_error(error);
+
+// Remplacement CPU : les sourceColors exactes peuvent être remappées,
+// sinon le canal rouge sert d’index de palette.
+sf::Image image;
+if (!image.loadFromFile("assets/characters/hero.png"))
+    throw std::runtime_error("image introuvable");
+if (!palette.applyToImage(image, &amp;error))
+    throw std::runtime_error(error);
+if (!image.saveToFile("build/hero-remapped.png"))
+    throw std::runtime_error("échec de sauvegarde");</code></pre>
+      <pre><code>// Variante shader SFML / GLSL, sans backend Direct3D/HLSL.
+sf::Shader shader;
+if (!palette.configureShader(shader, &amp;error))
+    throw std::runtime_error(error);
+sf::Sprite sprite(texture);
+sf::RenderStates states;
+states.shader = &amp;shader;
+window.draw(sprite, states);</code></pre>
+      <div class="callout warn"><b>Transparence et correspondance exacte.</b> Le chemin sourceColors cherche les couleurs RGBA source exactes; gardez un filtrage pixelisé/nearest pour des sprites à bords nets. Le chemin indexé reste recommandé pour des textures explicitement préparées avec des valeurs d’indice.</div>
+    </section>
+
+    <section class="section" id="modules">
+      <h2><span class="num">10</span>Ajouter un panneau à l’application</h2>
+      <p>Les panneaux actuels sont enregistrés dans une table interne de callbacks. Le principe permet d’ajouter une section d’éditeur sans mélanger sa logique au render principal; ce mécanisme n’est pas un loader de plugins et reste compilé avec l’application.</p>
+      <pre><code>struct ToolPanel {
+    std::string name;
+    std::function&lt;void(sf::RenderWindow&amp;)&gt; render;
+};
+
+void registerToolPanels() {
+    m_toolPanels = {{
+        {"Assets", [this](sf::RenderWindow&amp; window) {
+            renderAssetPanel(window);
+        }},
+        {"Cutter", [this](sf::RenderWindow&amp; window) {
+            renderCutterPanel(window);
+        }},
+        {"Palette", [this](sf::RenderWindow&amp; window) {
+            renderPalettePanel(window);
+        }},
+        {"Background", [this](sf::RenderWindow&amp; window) {
+            renderBackgroundPanel(window);
+        }},
+        {"Icons", [this](sf::RenderWindow&amp; window) {
+            renderIconPanel(window);
+        }}
+    }};
+}</code></pre>
+      <p>Pour ajouter un panneau :</p>
+      <ol><li>Placez les contrôles et leur logique dans une méthode dédiée, avec des identifiants ImGui stables.</li><li>Ajoutez son descripteur à l’enregistrement des modules; gardez les données éditées dans un modèle, pas dans des variables temporaires de rendu.</li><li>Validez les entrées avant écriture et exposez les erreurs dans la barre d’état.</li><li>Ajoutez des tests au format/runtime si vous changez une donnée persistée; testez l’interaction UI séparément.</li></ol>
+      <p>Les contrôles qui changent des options du cutter doivent appeler <code>m_cutter.setConfig(config)</code> avant <code>cut()</code>. Sans cette propagation, la fenêtre peut sembler réglable alors que l’algorithme emploie encore ses valeurs précédentes.</p>
+    </section>
+
+    <section class="section" id="cpp">
+      <h2><span class="num">11</span>Parcours pédagogique C++ : du premier fichier au panneau</h2>
+      <p>Ce parcours vise la lecture et la modification de WinTools, pas une couverture exhaustive du langage. Avancez dans l’ordre; compilez de petits exercices et consultez les références officielles pour les détails.</p>
+      <table>
+        <thead><tr><th>Étape</th><th>Notions</th><th>Exercice dans WinTools</th></tr></thead>
+        <tbody>
+          <tr><td>1 · Lire un programme</td><td>Fichier, include, fonction, <code>main</code>, compilation, erreur</td><td>Repérer la boucle de fenêtre et afficher un statut.</td></tr>
+          <tr><td>2 · Types et fonctions</td><td><code>int</code>, <code>float</code>, <code>bool</code>, <code>std::string</code>, paramètres, retour, portée</td><td>Écrire une fonction qui borne une durée entre 1 ms et 10 s.</td></tr>
+          <tr><td>3 · Struct et class</td><td>Champs, méthodes, accès <code>public/private</code>, invariants</td><td>Représenter les options d’un panneau Cutter.</td></tr>
+          <tr><td>4 · Références et pointeurs</td><td><code>T&amp;</code>, <code>const T&amp;</code>, <code>T*</code>, nullabilité</td><td>Lire pourquoi <code>render(sf::RenderWindow&amp;)</code> emprunte la fenêtre sans la posséder.</td></tr>
+          <tr><td>5 · Ownership et RAII</td><td>Durée de vie, constructeur/destructeur, valeur, déplacement, <code>std::unique_ptr</code></td><td>Comprendre qui possède une texture SFML et pourquoi une texture ne doit pas être détruite avant son rendu.</td></tr>
+          <tr><td>6 · STL utile</td><td><code>std::vector</code>, <code>std::array</code>, <code>std::filesystem</code>, <code>std::optional</code>, algorithmes</td><td>Ajouter une récente, filtrer les doublons ou transmettre un résultat annulable d’un dialogue.</td></tr>
+          <tr><td>7 · Données et JSON</td><td>Validation, conversion, exceptions, versions, chemins UTF-8</td><td>Ajouter un champ optionnel à un document et couvrir lecture/écriture par test.</td></tr>
+          <tr><td>8 · UI et rendu</td><td>État ImGui, identifiants, événement souris, coordonnées de frame et de fenêtre</td><td>Créer une commande dédiée puis un test visuel manuel.</td></tr>
+          <tr><td>9 · CMake et build</td><td>Targets, sources, includes, link libraries, CTest</td><td>Ajouter un fichier dans <code>WinTools/CMakeLists.txt</code>, reconstruire seulement la cible concernée.</td></tr>
+        </tbody>
+      </table>
+      <h3>Leçons guidées avec exemples courts</h3>
+      <div class="card">
+        <h3>Leçon 1 — une valeur, une fonction, une règle</h3>
+        <p>Un type décrit quelles valeurs une variable peut contenir. Une fonction nomme une action, reçoit des paramètres et peut retourner un résultat. Une durée de frame ne doit pas être nulle ou négative : cette règle s’appelle un invariant du modèle.</p>
+        <pre><code>float clampDuration(float seconds) {
+    if (!std::isfinite(seconds) || seconds &lt;= 0.f) {
+        return 1.f / 12.f;
+    }
+    return std::min(seconds, 10.f);
+}</code></pre>
+        <p><b>À pratiquer :</b> testez 0, une valeur négative, une valeur normale et une valeur trop grande. Ne confondez pas la valeur d’affichage UI avec la validation au moment de sauvegarder : le modèle doit aussi se protéger.</p>
+      </div>
+      <div class="card">
+        <h3>Leçon 2 — struct, classe et ownership</h3>
+        <p>Une <code>struct</code> regroupe des données liées; une <code>class</code> protège plus volontiers son état derrière des méthodes. Une référence (<code>T&amp;</code>) emprunte un objet existant et ne peut pas être vide; un pointeur (<code>T*</code>) peut représenter l’absence. Le RAII lie une ressource à la durée de vie d’un objet C++ : les textures SFML, vecteurs et fichiers doivent avoir un propriétaire clair.</p>
+        <pre><code>struct FrameTiming {
+    float seconds = 1.f / 12.f;
+};
+
+void drawPreview(sf::RenderWindow&amp; window,
+                 const sf::Texture&amp; texture) {
+    sf::Sprite sprite(texture); // emprunte la texture
+    window.draw(sprite);
+}</code></pre>
+        <p><b>Convention :</b> préférez les objets valeur et les références constantes pour la lecture. N’utilisez pas <code>new</code>/<code>delete</code> à la main pour les cas ordinaires; vérifiez qu’une texture reste vivante tant que le sprite qui la référence est utilisé.</p>
+      </div>
+      <div class="card">
+        <h3>Leçon 3 — conteneurs et erreurs explicites</h3>
+        <p><code>std::vector&lt;Frame&gt;</code> possède une liste redimensionnable de frames. <code>std::filesystem::path</code> représente un chemin sans concaténer manuellement des séparateurs. <code>std::optional&lt;path&gt;</code> est adapté à un dialogue annulable; une annulation n’est pas une erreur et ne doit pas effacer le document actif.</p>
+        <pre><code>const auto selectedPath = chooseOpenPath();
+if (!selectedPath) {
+    return; // l’utilisateur a annulé; garder l’état courant
+}
+if (!loadSheet(*selectedPath)) {
+    showError("Impossible de charger cette image.");
+}</code></pre>
+        <p><b>À éviter :</b> masquer toutes les exceptions, retourner « succès » après une écriture échouée, ou supposer qu’un chemin existe. Affichez l’échec près de l’action et conservez les données précédentes si le nouvel asset ne se charge pas.</p>
+      </div>
+      <div class="card">
+        <h3>Leçon 4 — JSON, UI et conception d’un petit changement</h3>
+        <p>Un document JSON versionné est une frontière de données : vérifiez le format, la version, les dimensions positives et les nombres finis avant de modifier l’état courant. Quand vous ajoutez un champ, prévoyez sa valeur pour les anciennes versions et testez le cas ancien ainsi que le nouveau.</p>
+        <p>Dear ImGui reconstruit les widgets à chaque frame; l’état persistant doit donc vivre dans le modèle ou dans l’application, pas dans une variable locale temporaire. Les identifiants de widgets doivent rester uniques. Les coordonnées de souris écran doivent être converties en coordonnées d’asset avant de déplacer une box.</p>
+        <p><b>Mini-projet :</b> définissez d’abord un comportement attendu en une phrase, trouvez le modèle propriétaire, faites une modification isolée, ajoutez un cas de test qui échoue avant le changement, compilez la cible la plus petite, puis vérifiez manuellement les annulations et les erreurs UI.</p>
+      </div>
+      <h3>Apprendre et avancer sans dépendre d’une IA</h3>
+      <ol>
+        <li>Reformulez le comportement et dessinez le flux des données avant d’ouvrir le code; notez l’entrée, l’état modifié, la sortie et les erreurs possibles.</li>
+        <li>Suivez un petit parcours C++ généraliste comme LearnCpp; utilisez cppreference ensuite pour vérifier un type ou un algorithme précis. Faites les exercices vous-même, puis comparez le résultat.</li>
+        <li>Lisez une méthode complète depuis son appelant jusqu’au modèle et au test. Faites une modification minuscule, compilez, puis utilisez le débogueur ou des points d’arrêt pour observer les valeurs.</li>
+        <li>Avant de fusionner une idée dans l’application, expliquez-la à voix haute avec vos mots et écrivez un test reproductible. Si vous ne savez pas expliquer la durée de vie ou l’ownership d’une ressource, réduisez le changement jusqu’à pouvoir le faire.</li>
+        <li>Gardez un carnet de questions et de décisions techniques dans vos propres notes. Les assistants peuvent suggérer ou expliquer, mais vous vérifiez chaque API dans le code, les tests ou la documentation officielle.</li>
+      </ol>
+      <h3>Références de formation</h3>
+      <ul>
+        <li><a href="https://www.learncpp.com/">LearnCpp.com</a> : cours progressif C++ généraliste.</li>
+        <li><a href="https://en.cppreference.com/w/">cppreference</a> : référence STL et langage, utile après une première lecture.</li>
+        <li><a href="https://www.sfml-dev.org/tutorials/3.0/">Tutoriels SFML 3</a> : fenêtre, événement, image, texture, sprite et shader.</li>
+        <li><a href="https://github.com/ocornut/imgui">Dear ImGui</a> et <a href="https://github.com/SFML/imgui-sfml">ImGui-SFML</a> : widgets, cycle d’événements et intégration.</li>
+        <li><a href="https://cmake.org/cmake/help/latest/guide/tutorial/">CMake Tutorial</a> : configure, target, link, build et test.</li>
+      </ul>
+      <div class="callout">Une bonne première contribution est petite : une méthode de panneau, une validation lisible, une erreur visible et un test qui échouerait avant le changement.</div>
+    </section>
+
+    <section class="section" id="bibliotheques">
+      <h2><span class="num">12</span>Bibliothèques réellement utilisées</h2>
+      <table>
+        <thead><tr><th>Bibliothèque / composant</th><th>Rôle dans WinTools</th><th>À apprendre d’abord</th></tr></thead>
+        <tbody>
+          <tr><td>C++17 STL</td><td>Conteneurs, chemins, algorithmes, fichiers, options</td><td><code>vector</code>, <code>array</code>, <code>filesystem</code>, références</td></tr>
+          <tr><td>SFML 3 · Graphics</td><td>Fenêtre, textures, images, couleurs, shaders GLSL</td><td><code>RenderWindow</code>, <code>Texture</code>, <code>Image</code>, événements</td></tr>
+          <tr><td>Dear ImGui</td><td>Menus, onglets, boutons, timeline et panneaux immédiats</td><td>Cycle chaque frame, identifiants des widgets, état d’interaction</td></tr>
+          <tr><td>ImGui-SFML</td><td>Adapter les widgets Dear ImGui à la fenêtre et au rendu SFML</td><td><code>ProcessEvent</code>, <code>Update</code>, <code>Render</code></td></tr>
+          <tr><td>nlohmann/json</td><td>Sérialiser documents d’animation et palettes</td><td>objets, arrays, valeur optionnelle, validation/version</td></tr>
+          <tr><td>Win32 Common Dialog</td><td>Open/Save As natifs via <code>GetOpenFileNameW</code>/<code>GetSaveFileNameW</code></td><td>API Unicode, annulation, erreurs <code>CommDlgExtendedError</code></td></tr>
+          <tr><td>CMake / CTest</td><td>Construire l’application, le moteur et les tests</td><td>Targets, sources, link libraries et test registration</td></tr>
+        </tbody>
+      </table>
+      <p>WinTools n’utilise pas Qt, Electron, un framework web, Direct3D/HLSL ni un loader de plugins. Les détails internes de toutes les autres dépendances WinEngine ne sont pas requis pour développer ses panneaux.</p>
+    </section>
+
+    <section class="section" id="depannage">
+      <h2><span class="num">13</span>Dépannage, sécurité et limites connues</h2>
+      <h3>La découpe ne trouve pas de frame</h3><p>Confirmez qu’une source est ouverte; vérifiez mode, dimension, lignes/colonnes et alpha. Grid commence par une seule cellule couvrant la spritesheet; définissez les dimensions de cellule avant de découper.</p>
+      <h3>La boîte ne bouge pas pixel par pixel</h3><p>Désactivez Snap ou réduisez la taille de grille. La taille réglée est exprimée dans les pixels source de la frame.</p>
+      <h3>La palette ne s’applique pas comme prévu</h3><p>Une palette indexée attend des indices dans le canal rouge. Une palette issue d’une image garde ses <code>sourceColors</code> RGB/RGBA dans le JSON; l’API CPU et GLSL compare les couleurs sources. Les textures anti-aliasées peuvent produire des couleurs intermédiaires qui ne sont pas des entrées exactes.</p>
+      <h3>Limites explicites</h3>
+      <ul>
+        <li>Les PNG de frames sont des crops de la source, pas un atlas reconstitué.</li>
+        <li>Le fond est un repère de preview et n’est pas incorporé à l’image exportée.</li>
+        <li>Les shapes sont sauvegardées avec l’animation; leur application en gameplay dépend du code du jeu.</li>
+        <li>Les fichiers récents et chemins d’icônes sont des préférences locales, non un gestionnaire de projets multi-utilisateur.</li>
+        <li>Les assets peuvent être lus par un exécutable s’ils sont distribués avec lui; WinTools ne chiffre ni ne protège les assets et ne définit pas de système anti-extraction.</li>
+        <li>Le format d’extension chargeable, son bac à sable et sa compatibilité restent à décider séparément.</li>
+      </ul>
+      <div class="callout warn"><b>Protection des assets.</b> Un fichier requis par un jeu doit être présent ou déchiffrable au moment de son utilisation. « Cacher » un asset ne le rend pas inaccessible à un utilisateur qui contrôle le processus. Chiffrement, emballage et clés ont des compromis de sécurité et de maintenance; aucune option n’est imposée dans cette version.</div>
+    </section>
+
+    <div class="footer">
+      WinTools · Guide développeur français · Ce guide décrit les comportements et le code de la version du workspace au 26 décembre 2026. Les exemples doivent être recompilés avec les versions de dépendances configurées dans le dépôt.
+    </div>
+  </main>
+</div>
+</body>
+</html>
