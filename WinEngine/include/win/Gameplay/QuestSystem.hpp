@@ -52,7 +52,8 @@ enum class RewardType {
 enum class ConditionType {
     Level, QuestComplete, QuestActive, Reputation, HasItem, HasSkill,
     KillCount, TimeOfDay, Random, Faction, Class, Race, Gender, Stat,
-    Gold, Party, Solo, Location, Custom
+    Gold, Party, Solo, Location, Custom,
+    GameDay   // value = premier jour, value2 = dernier jour (0 : sans fin). Ajoute en fin : sauvegardes intactes.
 };
 
 // =========================================================
@@ -193,6 +194,13 @@ private:
     std::chrono::system_clock::time_point m_availableAfter;
     std::chrono::system_clock::time_point m_expiresAt;
 
+    // Temps de JEU, en heures depuis le jour 1 a 00:00 (-1 : non utilise)
+    double m_gameAvailableAfter = -1.0;
+    double m_gameExpiresAt = -1.0;       // l'offre disparait apres cette heure
+    float m_gameDuration = 0.f;          // delai accorde apres acceptation
+    double m_gameDeadline = -1.0;        // echeance de la quete en cours
+    bool m_generated = false;            // creee par un QuestBoard (pas de reset quotidien)
+
     std::function<void(Quest&)> m_onStart;
     std::function<void(Quest&)> m_onComplete;
     std::function<void(Quest&)> m_onFail;
@@ -250,6 +258,14 @@ public:
     void setAvailableAfter(const std::chrono::system_clock::time_point& time) { m_availableAfter = time; }
     void setExpiresAt(const std::chrono::system_clock::time_point& time) { m_expiresAt = time; }
     void setMaxRepeat(int max) { m_maxRepeat = max; }
+    // Necessite QuestManager::setGameTime
+    void setGameAvailableAfter(double gameHours) { m_gameAvailableAfter = gameHours; }
+    void setGameExpiresAt(double gameHours) { m_gameExpiresAt = gameHours; }
+    void setGameDuration(float gameHours) { m_gameDuration = gameHours; }
+    void setGenerated(bool generated) { m_generated = generated; }
+    bool isGenerated() const { return m_generated; }
+    double getGameExpiresAt() const { return m_gameExpiresAt; }
+    double getGameDeadline() const { return m_gameDeadline; }
     void setAutoDetectionEnabled(bool enabled) { m_autoDetectionEnabled = enabled; }
 
     // Sons (conservés)
@@ -395,12 +411,15 @@ private:
     std::mt19937 m_rng;
 
     void scanAvailableQuests();
+    void resetQuestsOfType(QuestType type);
     void updateQuestStates();
     void sortActiveQuests();
     void syncQuestState(Quest* quest);
     void rebuildStateLists();
     float m_distanceRemainder = 0.f;
     float m_timeOfDay = 12.f;
+    int m_gameDay = 1;
+    bool m_hasGameTime = false;
     std::function<bool(const QuestReward&, int)> m_rewardHandler;
     std::function<bool(ConditionType, const std::string&, int&)> m_valueProvider;
     void playSound(const std::string& soundId, float volume = 0.6f);
@@ -416,6 +435,12 @@ public:
     // Optionnel : donne la vraie valeur du jeu (ex. HasItem -> quantite dans ton Inventory). false = stats internes.
     void setValueProvider(std::function<bool(ConditionType, const std::string&, int&)> provider) { m_valueProvider = std::move(provider); }
     void setTimeOfDay(float hour) { m_timeOfDay = hour; }
+    // Heure du jeu (ex. GameClock day()/hour()). Au changement de jour : reset des quotidiennes,
+    // et des hebdomadaires tous les 7 jours. Le premier appel ne fait qu'initialiser.
+    void setGameTime(int day, float hour);
+    bool hasGameTime() const { return m_hasGameTime; }
+    int getGameDay() const { return m_gameDay; }
+    double getGameHours() const { return (m_gameDay - 1) * 24.0 + m_timeOfDay; }
     bool evaluateCondition(const QuestCondition& condition) const;
     void grantReward(const QuestReward& reward);
     void notifyItemUsed(const std::string& itemId, int amount = 1);
@@ -685,4 +710,4 @@ public:
 };
 
 } // namespace Quest
-} // namespace win
+} // namespace win

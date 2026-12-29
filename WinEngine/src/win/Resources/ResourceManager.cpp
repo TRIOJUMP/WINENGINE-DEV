@@ -1,5 +1,6 @@
 // win/Resources/ResourceManager.cpp
 #include "win/Resources/ResourceManager.hpp"
+#include "win/Video/VideoSystem.hpp"
 #include "win/Audio/AudioManager.hpp"
 #include <zstd.h>
 #include <fstream>
@@ -857,6 +858,41 @@ bool ResourceManager::loadAudioEngineMusic(const std::string& name, const std::s
     return true;
 }
 
+void ResourceManager::setVideoManager(Video::VideoManager* vm) {
+    m_videoManager = vm;
+    m_videoAlive = vm ? vm->lifetimeToken() : std::weak_ptr<int>();
+}
+
+bool ResourceManager::loadVideo(const std::string& name, const std::string& filePath, const LoadOptions& options) {
+    Video::VideoManager* videos = videoManager();
+    if (!videos || !videos->load(name, filePath)) {
+        const std::string error = !videos ? "No VideoManager set for video: " + filePath
+                                          : "Failed to load video: " + videos->lastError();
+        if (m_onError) m_onError(name, error);
+        if (options.onError) options.onError(error);
+        return false;
+    }
+    std::unique_lock lock(m_mutex);
+    updateResourceInfo(name, ResourceType::Video, filePath, fs::exists(filePath) ? fs::file_size(filePath) : 0);
+    if (options.persistent) m_infos[name].persistent = true;
+    if (!options.group.empty()) m_groups[options.group].push_back(name);
+    for (const auto& tag : options.tags) {
+        m_tags[tag].push_back(name);
+        m_infos[name].tags.push_back(tag);
+    }
+    auto onLoad = m_onLoad;
+    lock.unlock();
+    if (onLoad) onLoad(name, ResourceType::Video);
+    if (options.onComplete) options.onComplete();
+    return true;
+}
+
+bool ResourceManager::hasVideo(const std::string& name) const {
+    std::shared_lock lock(m_mutex);
+    auto it = m_infos.find(resolveAliasUnlocked(name));
+    return it != m_infos.end() && it->second.type == ResourceType::Video;
+}
+
 bool ResourceManager::loadBatch(const std::vector<BatchItem>& items, ProgressCallback onProgress) {
     int total = (int)items.size();
     int loaded = 0;
@@ -876,6 +912,7 @@ bool ResourceManager::loadBatch(const std::vector<BatchItem>& items, ProgressCal
             case ResourceType::Map: success = loadMap(item.name, item.path, item.options); break;
             case ResourceType::AudioEngineSound: success = loadAudioEngineSound(item.name, item.path, item.options); break;
             case ResourceType::AudioEngineMusic: success = loadAudioEngineMusic(item.name, item.path, item.options); break;
+            case ResourceType::Video: success = loadVideo(item.name, item.path, item.options); break;
             case ResourceType::TGUIFont: success = loadTGUIFont(item.name, item.path, item.options); break;
             case ResourceType::TGUITexture: success = loadTGUITexture(item.name, item.path, item.options); break;
             default: break;
@@ -913,6 +950,10 @@ bool ResourceManager::loadDirectory(const std::string& directory, ResourceType t
             case ResourceType::AudioEngineSound:
             case ResourceType::AudioEngineMusic:
                 if (ext == ".wav" || ext == ".ogg" || ext == ".flac" || ext == ".mp3") items.push_back({name, path, type, options});
+                break;
+            case ResourceType::Video:
+                if (ext == ".mp4" || ext == ".mkv" || ext == ".webm" || ext == ".mov" || ext == ".avi" ||
+                    ext == ".mpg" || ext == ".mpeg" || ext == ".ogv") items.push_back({name, path, type, options});
                 break;
             case ResourceType::JSON:
                 if (ext == ".json") items.push_back({name, path, type, options});
@@ -952,6 +993,7 @@ bool ResourceManager::loadFromManifest(const std::string& manifestPath) {
     parseSection("maps", ResourceType::Map);
     parseSection("audio_engine_sounds", ResourceType::AudioEngineSound);
     parseSection("audio_engine_music", ResourceType::AudioEngineMusic);
+    parseSection("videos", ResourceType::Video);
     parseSection("tgui_fonts", ResourceType::TGUIFont);
     parseSection("tgui_textures", ResourceType::TGUITexture);
 
@@ -1087,7 +1129,7 @@ bool ResourceManager::hasJSON(const std::string& name) const { std::shared_lock 
 bool ResourceManager::hasMap(const std::string& name) const { std::shared_lock lock(m_mutex); std::string realName = resolveAliasUnlocked(name); return m_maps.find(realName) != m_maps.end(); }
 bool ResourceManager::hasTGUIFont(const std::string& name) const { std::shared_lock lock(m_mutex); std::string realName = resolveAliasUnlocked(name); return m_tguiFonts.find(realName) != m_tguiFonts.end(); }
 bool ResourceManager::hasTGUITexture(const std::string& name) const { std::shared_lock lock(m_mutex); std::string realName = resolveAliasUnlocked(name); return m_tguiTextures.find(realName) != m_tguiTextures.end(); }
-bool ResourceManager::has(const std::string& name) const { return hasTexture(name) || hasFont(name) || hasSoundBuffer(name) || hasMusic(name) || hasImage(name) || hasShader(name) || hasINI(name) || hasJSON(name) || hasMap(name) || hasTGUIFont(name) || hasTGUITexture(name); }
+bool ResourceManager::has(const std::string& name) const { return hasTexture(name) || hasFont(name) || hasSoundBuffer(name) || hasMusic(name) || hasImage(name) || hasShader(name) || hasINI(name) || hasJSON(name) || hasMap(name) || hasTGUIFont(name) || hasTGUITexture(name) || hasVideo(name); }
 bool ResourceManager::hasAlias(const std::string& alias) const { std::shared_lock lock(m_mutex); return m_alias.find(alias) != m_alias.end(); }
 
 void ResourceManager::unload(const std::string& name) {
@@ -1098,6 +1140,7 @@ void ResourceManager::unload(const std::string& name) {
     auto onUnload = m_onUnload;
     const bool notifyUnload = onUnload && it != m_infos.end();
     const ResourceType unloadedType = notifyUnload ? it->second.type : ResourceType::Custom;
+    const bool isVideo = it != m_infos.end() && it->second.type == ResourceType::Video;
 
     m_textures.erase(realName); m_fonts.erase(realName); m_soundBuffers.erase(realName);
     m_musics.erase(realName); m_images.erase(realName); m_shaders.erase(realName);
@@ -1119,6 +1162,8 @@ void ResourceManager::unload(const std::string& name) {
         m_infos.erase(it);
     }
     lock.unlock();
+    // hors verrou : decharger une cinematique en cours appelle les callbacks du jeu
+    if (isVideo) if (auto* videos = videoManager()) videos->unload(realName);
     if (notifyUnload) onUnload(realName, unloadedType);
 }
 
@@ -1156,12 +1201,18 @@ void ResourceManager::unloadUnused() {
 
 void ResourceManager::unloadAll() {
     std::unique_lock lock(m_mutex);
+    std::vector<std::string> videoNames;
+    for (const auto& [name, info] : m_infos)
+        if (info.type == ResourceType::Video) videoNames.push_back(name);
     m_textures.clear(); m_fonts.clear(); m_soundBuffers.clear(); m_musics.clear();
     m_images.clear(); m_shaders.clear(); m_shaderVerts.clear(); m_shaderFrags.clear();
     m_iniFiles.clear(); m_jsonFiles.clear(); m_maps.clear(); m_customResources.clear();
     m_tguiFonts.clear(); m_tguiTextures.clear();
     m_infos.clear(); m_groups.clear(); m_tags.clear(); m_alias.clear();
     m_stats.totalMemoryBytes = 0;
+    lock.unlock();
+    if (auto* videos = videoManager())
+        for (const auto& name : videoNames) videos->unload(name);
 }
 
 void ResourceManager::clearCache() {
@@ -1307,6 +1358,7 @@ void ResourceManager::printResources() const {
         else if (info.type == ResourceType::Image) typeStr = "Image";
         else if (info.type == ResourceType::JSON) typeStr = "JSON";
         else if (info.type == ResourceType::Map) typeStr = "Map";
+        else if (info.type == ResourceType::Video) typeStr = "Video";
         else if (info.type == ResourceType::TGUIFont) typeStr = "TGUIFont";
         else if (info.type == ResourceType::TGUITexture) typeStr = "TGUITexture";
         std::cout << "  " << name << " (" << typeStr << ") - " << info.sizeBytes / 1024 << " KB - persistent: " << (info.persistent ? "yes" : "no") << "\n";
@@ -1420,6 +1472,7 @@ bool ResourceManager::reload(const std::string& name) {
         case ResourceType::Font: return loadFont(name, path, opts);
         case ResourceType::SoundBuffer: return loadSoundBuffer(name, path, opts);
         case ResourceType::JSON: return loadJSON(name, path, opts);
+        case ResourceType::Video: return loadVideo(name, path, opts);
         case ResourceType::Map: return loadMap(name, path, opts);
         case ResourceType::TGUIFont: return loadTGUIFont(name, path, opts);
         case ResourceType::TGUITexture: return loadTGUITexture(name, path, opts);
@@ -1463,6 +1516,7 @@ void ResourceManager::registerSound(const std::string& n, const std::string& p, 
 void ResourceManager::registerMusic(const std::string& n, const std::string& p, const LoadOptions& o) { registerResource(n, p, ResourceType::Music, o); }
 void ResourceManager::registerAudioEngineSound(const std::string& n, const std::string& p, const LoadOptions& o) { registerResource(n, p, ResourceType::AudioEngineSound, o); }
 void ResourceManager::registerAudioEngineMusic(const std::string& n, const std::string& p, const LoadOptions& o) { registerResource(n, p, ResourceType::AudioEngineMusic, o); }
+void ResourceManager::registerVideo(const std::string& n, const std::string& p, const LoadOptions& o) { registerResource(n, p, ResourceType::Video, o); }
 void ResourceManager::registerMap(const std::string& n, const std::string& p, const LoadOptions& o) { registerResource(n, p, ResourceType::Map, o); }
 void ResourceManager::registerJSON(const std::string& n, const std::string& p, const LoadOptions& o) { registerResource(n, p, ResourceType::JSON, o); }
 void ResourceManager::registerTGUIFont(const std::string& n, const std::string& p, const LoadOptions& o) { registerResource(n, p, ResourceType::TGUIFont, o); }
@@ -1522,6 +1576,7 @@ int ResourceManager::loadAllPending(bool async) {
             case ResourceType::Map: success = loadMap(pending.name, pending.path, pending.options); break;
             case ResourceType::AudioEngineSound: success = loadAudioEngineSound(pending.name, pending.path, pending.options); break;
             case ResourceType::AudioEngineMusic: success = loadAudioEngineMusic(pending.name, pending.path, pending.options); break;
+            case ResourceType::Video: success = loadVideo(pending.name, pending.path, pending.options); break;
             case ResourceType::TGUIFont: success = loadTGUIFont(pending.name, pending.path, pending.options); break;
             case ResourceType::TGUITexture: success = loadTGUITexture(pending.name, pending.path, pending.options); break;
             default: break;

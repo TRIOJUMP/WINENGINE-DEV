@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include <unordered_map>
+#include <map>
 #include <memory>
 #include <functional>
 #include <nlohmann/json.hpp>
@@ -45,6 +46,15 @@ struct Item {
     EquipmentSlot slot = EquipmentSlot::None;
     std::string textureId;
     std::unordered_map<std::string, float> attributes;
+    std::string category;                  // categorie libre ("plat", "colis", "trophee"...)
+    std::string customSlot;                // emplacement libre ; prioritaire sur "slot" si non vide
+    nlohmann::json properties = nlohmann::json::object();   // donnees libres (fraicheur, destinataire...)
+
+    // Deux piles ne fusionnent que si elles sont identiques sur ces points.
+    bool stacksWith(const Item& other) const {
+        return id == other.id && category == other.category && customSlot == other.customSlot &&
+               properties == other.properties;
+    }
 
     nlohmann::json toJson() const;
     static Item fromJson(const nlohmann::json& j);
@@ -58,6 +68,7 @@ private:
     std::vector<Item> m_items;
     int m_capacity;
     int m_gold;
+    std::map<std::string, long long> m_currencies;   // hors "gold"
 
 public:
     Inventory(int capacity = 20);
@@ -78,6 +89,17 @@ public:
     int getGold() const { return m_gold; }
     void addGold(int amount) { m_gold += amount; }
     void removeGold(int amount) { m_gold = std::max(0, m_gold - amount); }
+    // Monnaies libres. "gold" designe l'or historique (getGold/addGold).
+    long long getCurrency(const std::string& currency) const;
+    void addCurrency(const std::string& currency, long long amount);      // montant <= 0 ignore
+    bool spendCurrency(const std::string& currency, long long amount);    // false si insuffisant
+    bool transferCurrency(Inventory& to, const std::string& currency, long long amount);
+
+    // Transferts atomiques : en cas d'echec, les deux inventaires restent intacts.
+    bool transferTo(Inventory& to, const std::string& itemId, int quantity);
+    bool transferSlot(Inventory& to, int index, int quantity);
+    std::vector<const Item*> getItemsByCategory(const std::string& category) const;
+
     size_t size() const { return m_items.size(); }
     bool saveToFile(const std::string& filePath) const;
     bool loadFromFile(const std::string& filePath);
@@ -89,6 +111,7 @@ public:
 class EquipmentSystem {
 private:
     std::unordered_map<EquipmentSlot, std::unique_ptr<Item>> m_slots;
+    std::map<std::string, std::unique_ptr<Item>> m_customSlots;
 public:
     EquipmentSystem();
     bool equip(const Item& item, Item* replaced = nullptr);
@@ -97,6 +120,15 @@ public:
     bool unequip(EquipmentSlot slot);
     Item* getEquippedItem(EquipmentSlot slot);
     bool isEquipped(EquipmentSlot slot) const;
+
+    // Emplacements personnalises ("sac_thermique", "ustensile"...). A definir avant d'equiper.
+    void defineSlot(const std::string& name);
+    bool hasSlot(const std::string& name) const { return m_customSlots.count(name) > 0; }
+    Item* getEquippedItem(const std::string& slot);
+    bool unequip(const std::string& slot);
+    bool unequipToInventory(Inventory& inventory, const std::string& slot);
+    // Parcourt tous les objets equipes (cle : "1".."9" ou nom de l'emplacement).
+    void forEachEquipped(const std::function<void(const std::string&, const Item&)>& fn) const;
     nlohmann::json toJson() const;
     void fromJson(const nlohmann::json& j);
     bool saveToFile(const std::string& filePath) const;
@@ -224,4 +256,4 @@ public:
 };
 
 } // namespace Inventory
-} // namespace win
+} // namespace win

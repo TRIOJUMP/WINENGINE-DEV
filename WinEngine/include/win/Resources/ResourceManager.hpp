@@ -31,11 +31,13 @@ namespace fs = std::filesystem;
 namespace win {
 
 class AudioManager;
+namespace Video { class VideoManager; }
 
 enum class ResourceType {
     Texture, Font, SoundBuffer, Music, AudioEngineSound, AudioEngineMusic,
     Image, Shader, ShaderVert, ShaderFrag, INI, Map, JSON, Tileset, Animation,
-    ParticleConfig, Dialogue, Quest, Achievement, Character, TGUIFont, TGUITexture, Custom
+    ParticleConfig, Dialogue, Quest, Achievement, Character, TGUIFont, TGUITexture, Custom,
+    Video   // ajoute en fin : les valeurs existantes ne changent pas
 };
 
 struct ResourceInfo {
@@ -162,6 +164,9 @@ private:
     mutable std::mutex m_loadProgressMutex;
 
     AudioManager* m_audioManager = nullptr;
+    Video::VideoManager* m_videoManager = nullptr;
+    std::weak_ptr<int> m_videoAlive;          // vide si le VideoManager a ete detruit
+    Video::VideoManager* videoManager() const { return m_videoAlive.expired() ? nullptr : m_videoManager; }
 
     std::string resolveAliasUnlocked(const std::string& name) const;
     void updateResourceInfo(const std::string& name, ResourceType type, const std::string& path, size_t size);
@@ -182,6 +187,13 @@ public:
     void setCacheEnabled(bool enabled) { m_cacheEnabled = enabled; }
     void setCacheDirectory(const std::string& dir) { m_cacheDirectory = dir; }
     void setAudioManager(AudioManager* am) { m_audioManager = am; }
+    void setVideoManager(Video::VideoManager* vm);
+
+    // La video est chargee DANS le VideoManager, sous le meme nom (comme l'audio).
+    // Thread principal uniquement (cree une texture).
+    bool loadVideo(const std::string& name, const std::string& filePath, const LoadOptions& options = {});
+    bool hasVideo(const std::string& name) const;
+    void registerVideo(const std::string& name, const std::string& path, const LoadOptions& options = {});
 
     bool loadTexture(const std::string& name, const std::string& filePath, const LoadOptions& options = {});
     bool loadFont(const std::string& name, const std::string& filePath, const LoadOptions& options = {});

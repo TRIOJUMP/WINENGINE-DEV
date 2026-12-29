@@ -1,4 +1,5 @@
 #include "win/Gameplay/GameFlow.hpp"
+#include "win/Utils/EventBus.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -11,7 +12,7 @@ namespace win::Flow {
 nlohmann::json ShopEntry::toJson() const {
     return {{"item", itemId}, {"price", price}, {"stock", stock}, {"maxStock", maxStock},
             {"restockEvery", restockEvery}, {"restockAmount", restockAmount},
-            {"requiredReputation", requiredReputation}};
+            {"requiredReputation", requiredReputation}, {"currency", currency}};
 }
 
 ShopEntry ShopEntry::fromJson(const nlohmann::json& j) {
@@ -23,6 +24,7 @@ ShopEntry ShopEntry::fromJson(const nlohmann::json& j) {
     e.restockEvery = j.value("restockEvery", 0.f);
     e.restockAmount = j.value("restockAmount", 1);
     e.requiredReputation = j.value("requiredReputation", 0);
+    e.currency = j.value("currency", "gold");
     return e;
 }
 
@@ -81,9 +83,9 @@ ShopResult Shop::buy(Inventory& inv, const std::string& itemId, int quantity, in
     if (reputation < e.requiredReputation) return ShopResult::ReputationTooLow;
     if (e.stock >= 0 && e.stock < quantity) return ShopResult::OutOfStock;
     long long total = (long long)buyPrice(itemId) * quantity;
-    if (total > inv.getGold()) return ShopResult::NotEnoughGold;
+    if (total > inv.getCurrency(e.currency)) return ShopResult::NotEnoughGold;
     if (!inv.addItem(Inventory::makeItem(itemId, quantity))) return ShopResult::InventoryFull;  // addItem est atomique
-    inv.removeGold((int)total);
+    inv.spendCurrency(e.currency, total);
     if (e.stock >= 0) e.stock -= quantity;
     return ShopResult::Ok;
 }
@@ -101,7 +103,8 @@ ShopResult Shop::sell(Inventory& inv, const std::string& itemId, int quantity) {
     int unit = sellPrice(*found);
     if (unit <= 0) return ShopResult::NotSellable;
     if (!inv.removeItem(itemId, quantity)) return ShopResult::NotEnoughItems;
-    inv.addGold(unit * quantity);
+    const int entry = indexOf(itemId);
+    inv.addCurrency(entry >= 0 ? m_entries[entry].currency : "gold", (long long)unit * quantity);
     return ShopResult::Ok;
 }
 
@@ -707,4 +710,262 @@ void CheckpointManager::fromJson(const nlohmann::json& j) {
     m_active = m_points.count(a) ? a : "";     // ignore un checkpoint qui n'existe plus
 }
 
-} // namespace win::Flow
+// ============================================================================
+// VarCondition
+// ============================================================================
+bool VarCondition::check(const win::VariableStore& vars) const {
+    const double v = vars.number(key);
+    switch (op) {
+        case Op::Equal:        return v == value;
+        case Op::NotEqual:     return v != value;
+        case Op::Less:         return v < value;
+        case Op::LessEqual:    return v <= value;
+        case Op::Greater:      return v > value;
+        case Op::GreaterEqual: return v >= value;
+    }
+    return false;
+}
+
+// ============================================================================
+// Schedule
+// ============================================================================
+bool ScheduleEntry::covers(int day, float hour) const {
+    if (!inHourWindow(hour, startHour, endHour)) return false;
+    if (weekDays.empty()) return true;
+    const int startDay = (startHour > endHour && hour < endHour) ? day - 1 : day;
+    const int wd = ((startDay - 1) % 7 + 7) % 7;
+    return std::find(weekDays.begin(), weekDays.end(), wd) != weekDays.end();
+}
+
+nlohmann::json ScheduleEntry::toJson() const {
+    return {{"id", id}, {"owner", owner}, {"activity", activity}, {"location", location},
+            {"start", startHour}, {"end", endHour}, {"weekDays", weekDays}, {"priority", priority}};
+}
+
+ScheduleEntry ScheduleEntry::fromJson(const nlohmann::json& j) {
+    ScheduleEntry e;
+    e.id = j.value("id", "");
+    e.owner = j.value("owner", "");
+    e.activity = j.value("activity", "");
+    e.location = j.value("location", "");
+    e.startHour = j.value("start", 0.f);
+    e.endHour = j.value("end", 24.f);
+    e.weekDays = j.value("weekDays", std::vector<int>{});
+    e.priority = j.value("priority", 0);
+    return e;
+}
+
+const ScheduleEntry* Schedule::find(const std::string& owner, const std::string& id) const {
+    for (const auto& e : m_entries)
+        if (e.owner == owner && e.id == id) return &e;
+    return nullptr;
+}
+
+void Schedule::add(const ScheduleEntry& entry) {
+    for (auto& e : m_entries)
+        if (e.owner == entry.owner && e.id == entry.id) { e = entry; return; }
+    m_entries.push_back(entry);
+}
+
+void Schedule::remove(const std::string& owner, const std::string& id) {
+    m_entries.erase(std::remove_if(m_entries.begin(), m_entries.end(),
+                    [&](const ScheduleEntry& e) { return e.owner == owner && e.id == id; }), m_entries.end());
+    auto it = m_current.find(owner);
+    if (it != m_current.end() && it->second == id) m_current.erase(it);
+}
+
+const ScheduleEntry* Schedule::current(const std::string& owner, int day, float hour) const {
+    const ScheduleEntry* best = nullptr;
+    for (const auto& e : m_entries)
+        if (e.owner == owner && e.covers(day, hour) && (!best || e.priority > best->priority)) best = &e;
+    return best;
+}
+
+void Schedule::update(const GameClock& clock) {
+    std::vector<std::string> owners;
+    for (const auto& e : m_entries)
+        if (std::find(owners.begin(), owners.end(), e.owner) == owners.end()) owners.push_back(e.owner);
+    for (const auto& owner : owners) {
+        const ScheduleEntry* now = current(owner, clock.day(), clock.hour());
+        const std::string id = now ? now->id : "";
+        const std::string previous = m_current[owner];
+        if (previous == id) continue;
+        m_current[owner] = id;
+        // copies : un callback peut modifier le planning
+        const ScheduleEntry* old = find(owner, previous);
+        const ScheduleEntry oldCopy = old ? *old : ScheduleEntry{};
+        const ScheduleEntry newCopy = now ? *now : ScheduleEntry{};
+        if (old && m_onEnd) m_onEnd(oldCopy);
+        if (!id.empty() && m_onStart) m_onStart(newCopy);
+    }
+}
+
+nlohmann::json Schedule::toJson() const {
+    nlohmann::json j{{"entries", nlohmann::json::array()}, {"current", m_current}};
+    for (const auto& e : m_entries) j["entries"].push_back(e.toJson());
+    return j;
+}
+
+void Schedule::fromJson(const nlohmann::json& j) {
+    m_entries.clear();
+    m_current.clear();
+    if (j.contains("entries"))
+        for (const auto& e : j["entries"]) add(ScheduleEntry::fromJson(e));
+    if (j.contains("current")) m_current = j["current"].get<std::unordered_map<std::string, std::string>>();
+}
+
+// ============================================================================
+// EventDirector
+// ============================================================================
+void EventDirector::add(const DirectedEvent& event) {
+    for (auto& e : m_events)
+        if (e.id == event.id) { e = event; return; }
+    m_events.push_back(event);
+}
+
+void EventDirector::remove(const std::string& id) {
+    m_events.erase(std::remove_if(m_events.begin(), m_events.end(),
+                   [&](const DirectedEvent& e) { return e.id == id; }), m_events.end());
+}
+
+bool EventDirector::eligible(const DirectedEvent& e, double now, const win::VariableStore& vars) const {
+    const int day = (int)std::floor(now / 24.0) + 1;
+    const float hour = (float)std::fmod(now, 24.0);
+    if (day < e.minDay || !inHourWindow(hour, e.fromHour, e.toHour)) return false;
+    auto it = m_runtime.find(e.id);
+    if (it != m_runtime.end()) {
+        if (e.maxTimes > 0 && it->second.times >= e.maxTimes) return false;
+        if (now - it->second.lastFired < e.cooldownHours) return false;
+    }
+    for (const auto& c : e.conditions)
+        if (!c.check(vars)) return false;
+    return !e.condition || e.condition();
+}
+
+void EventDirector::update(double now, const win::VariableStore& vars) {
+    const double slot = std::floor(now / m_interval);
+    if (slot == m_lastSlot) return;
+    m_lastSlot = slot;
+
+    std::uniform_real_distribution<float> roll(0.f, 1.f);
+    std::vector<std::string> fired;
+    std::vector<std::string> groups;                       // ordre d'ajout : reproductible
+    std::unordered_map<std::string, std::vector<const DirectedEvent*>> candidates;
+    for (const auto& e : m_events) {
+        if (!eligible(e, now, vars) || roll(m_rng) >= e.chance) continue;
+        if (e.group.empty()) { fired.push_back(e.id); continue; }
+        if (!candidates.count(e.group)) groups.push_back(e.group);
+        candidates[e.group].push_back(&e);
+    }
+    for (const auto& g : groups) {
+        std::vector<double> weights;
+        for (const auto* e : candidates[g]) weights.push_back(std::max(0.f, e->weight));
+        if (std::all_of(weights.begin(), weights.end(), [](double w) { return w <= 0.0; })) continue;
+        std::discrete_distribution<size_t> pick(weights.begin(), weights.end());
+        fired.push_back(candidates[g][pick(m_rng)]->id);
+    }
+    for (const auto& id : fired) trigger(id, now);
+}
+
+bool EventDirector::trigger(const std::string& id, double now) {
+    auto it = std::find_if(m_events.begin(), m_events.end(), [&](const DirectedEvent& e) { return e.id == id; });
+    if (it == m_events.end()) return false;
+    const std::string copy = id;
+    const auto action = it->action;        // copie : l'action peut ajouter/retirer des evenements
+    Runtime& r = m_runtime[copy];
+    ++r.times;
+    r.lastFired = now;
+    if (action) action();
+    if (m_onTriggered) m_onTriggered(copy);
+    if (m_bus) m_bus->publishGeneric(FlowEventTriggered{copy});
+    return true;
+}
+
+int EventDirector::timesTriggered(const std::string& id) const {
+    auto it = m_runtime.find(id);
+    return it == m_runtime.end() ? 0 : it->second.times;
+}
+
+nlohmann::json EventDirector::toJson() const {
+    nlohmann::json j{{"lastSlot", m_lastSlot}, {"events", nlohmann::json::object()}};
+    for (const auto& [id, r] : m_runtime) j["events"][id] = {{"times", r.times}, {"last", r.lastFired}};
+    return j;
+}
+
+void EventDirector::fromJson(const nlohmann::json& j) {
+    m_runtime.clear();
+    m_lastSlot = j.value("lastSlot", -1.0e18);
+    if (!j.contains("events")) return;
+    for (auto& [id, r] : j["events"].items())
+        m_runtime[id] = {r.value("times", 0), r.value("last", -1.0e18)};
+}
+
+// ============================================================================
+// RelationshipGraph
+// ============================================================================
+void RelationshipGraph::setLimits(float minValue, float maxValue) {
+    m_min = std::min(minValue, maxValue);
+    m_max = std::max(minValue, maxValue);
+}
+
+float RelationshipGraph::get(const std::string& from, const std::string& to, const std::string& kind,
+                             float fallback) const {
+    auto a = m_edges.find(from);
+    if (a == m_edges.end()) return fallback;
+    auto b = a->second.find(to);
+    if (b == a->second.end()) return fallback;
+    auto k = b->second.find(kind);
+    return k == b->second.end() ? fallback : k->second;
+}
+
+void RelationshipGraph::set(const std::string& from, const std::string& to, const std::string& kind, float value) {
+    const float old = get(from, to, kind);
+    const float v = std::max(m_min, std::min(m_max, value));
+    m_edges[from][to][kind] = v;
+    if (m_onChanged && old != v) m_onChanged(from, to, kind, old, v);
+}
+
+float RelationshipGraph::modify(const std::string& from, const std::string& to, const std::string& kind, float delta) {
+    set(from, to, kind, get(from, to, kind) + delta);
+    return get(from, to, kind);
+}
+
+void RelationshipGraph::modifyMutual(const std::string& a, const std::string& b, const std::string& kind, float delta) {
+    modify(a, b, kind, delta);
+    modify(b, a, kind, delta);
+}
+
+std::vector<std::string> RelationshipGraph::related(const std::string& from, const std::string& kind,
+                                                    float minValue) const {
+    std::vector<std::pair<float, std::string>> found;
+    auto a = m_edges.find(from);
+    if (a != m_edges.end())
+        for (const auto& [to, kinds] : a->second) {
+            auto k = kinds.find(kind);
+            if (k != kinds.end() && k->second >= minValue) found.emplace_back(k->second, to);
+        }
+    std::sort(found.begin(), found.end(), [](const auto& x, const auto& y) {
+        return x.first != y.first ? x.first > y.first : x.second < y.second;
+    });
+    std::vector<std::string> out;
+    for (auto& f : found) out.push_back(std::move(f.second));
+    return out;
+}
+
+void RelationshipGraph::removeEntity(const std::string& id) {
+    m_edges.erase(id);
+    for (auto& [from, targets] : m_edges) targets.erase(id);
+}
+
+nlohmann::json RelationshipGraph::toJson() const {
+    return {{"min", m_min}, {"max", m_max}, {"edges", m_edges}};
+}
+
+void RelationshipGraph::fromJson(const nlohmann::json& j) {
+    m_min = j.value("min", -100.f);
+    m_max = j.value("max", 100.f);
+    m_edges.clear();
+    if (j.contains("edges")) m_edges = j["edges"].get<decltype(m_edges)>();
+}
+
+}  // namespace win::Flow

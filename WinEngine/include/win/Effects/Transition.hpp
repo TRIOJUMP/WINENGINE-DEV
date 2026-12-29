@@ -1,6 +1,7 @@
 #pragma once
 #include <SFML/Graphics.hpp>
 #include <win/Effects/Effect.hpp>
+#include <win/Video/VideoSystem.hpp>
 #include <functional>
 #include <string>
 #include <unordered_map>
@@ -35,7 +36,8 @@ enum class TransitionType {
     TVShutdown,
     IrisBox,
     Dissolve,
-    Custom
+    Custom,
+    Video      // clip video par-dessus le jeu (playVideo) ; ajoute en fin
 };
 
 enum class TransitionState {
@@ -60,11 +62,25 @@ enum class ShatterPattern {
     Random       // Motif et fracture aléatoires à chaque transition
 };
 
+// Transition faite d'un clip video, idealement transparent (WebM VP9 alpha, MOV ProRes 4444).
+struct VideoTransition {
+    std::string video;               // id dans le VideoManager (ou ResourceManager::loadVideo)
+    float cutTime = -1.f;            // seconde ou la scene change ; < 0 : au milieu du clip
+    bool videoSound = true;          // false : coupe le son du clip
+    float videoVolume = 1.f;
+    std::string sound;               // son AudioManager en plus (facultatif)
+    float soundVolume = 1.f;
+    win::Video::VideoFit fit = win::Video::VideoFit::Cover;
+    bool freezeGame = false;         // voir shouldFreezeUpdate()
+};
+
 struct TransitionData {
     TransitionType  type        = TransitionType::Fade;
     TransitionState state       = TransitionState::Idle;
     float duration              = 1.f;
     float timer                 = 0.f;
+    float holdDuration          = 0.f;
+    float holdTimer             = 0.f;
     float progress              = 0.f;
     float easedProgress         = 0.f;
     sf::Color color             = sf::Color::Black;
@@ -107,6 +123,22 @@ private:
     bool m_circleWipeReady = false;
     bool m_mosaicReady = false;
     bool m_completionPending = false;
+    float directionalProgress() const;
+
+    win::Video::VideoManager* m_videoManager = nullptr;
+    std::weak_ptr<int> m_videoAlive;
+    VideoTransition m_video;
+    std::function<void()> m_onCut;
+    float m_savedVolume = 1.f;
+    bool m_savedMuted = false;
+    bool m_savedLoop = false;
+    bool m_videoRunning = false;
+    unsigned int m_videoSerial = 0;
+
+    win::Video::VideoPlayer* videoPlayer() const;
+    void updateVideo(float dt);
+    void renderVideo(sf::RenderWindow& window);
+    void releaseVideo();
 
     ShatterPattern m_shatterPattern = ShatterPattern::Random;
     ShatterPattern m_activeShatterPattern = ShatterPattern::Radial;
@@ -178,6 +210,13 @@ public:
     void setSoundEnabled(bool enabled) { m_soundEnabled = enabled; }
     bool isSoundEnabled() const { return m_soundEnabled; }
 
+    // Transitions video. onCut : changer de scene ici (appele exactement une fois).
+    // false si le clip est introuvable ou occupe : onCut et onComplete sont alors
+    // appeles tout de suite, pour que le jeu ne reste jamais bloque.
+    void setVideoManager(win::Video::VideoManager& videos);
+    bool playVideo(const VideoTransition& transition, std::function<void()> onCut,
+                   std::function<void()> onComplete = nullptr);
+
     // Configuration du motif de casse (Devil May Cry)
     void setShatterPattern(ShatterPattern pattern) { m_shatterPattern = pattern; }
     ShatterPattern getShatterPattern() const { return m_shatterPattern; }
@@ -228,7 +267,12 @@ public:
 
     void registerCustom(const std::string& name,
                         std::function<void(sf::RenderWindow&, float, const TransitionData&)> renderFunc);
+    void playOut(TransitionType type, float duration = 0.5f, std::function<void()> onComplete = nullptr);
+    void playIn(TransitionType type, float duration = 0.5f, std::function<void()> onComplete = nullptr);
     void playCustom(const std::string& name, float duration = 0.5f, std::function<void()> onComplete = nullptr);
+    void playCustom(const std::string& name, float duration, TransitionState state, std::function<void()> onComplete = nullptr);
+    void playCustomOut(const std::string& name, float duration = 0.5f, std::function<void()> onComplete = nullptr);
+    void playCustomIn(const std::string& name, float duration = 0.5f, std::function<void()> onComplete = nullptr);
 
     bool  isPlaying() const;
     bool  isIdle() const;
@@ -245,6 +289,9 @@ public:
     void setColor(const sf::Color& color);
     void setCustomParam(float param1, float param2 = 0.f);
     void setCustomIntParam(int param);
+    void setHoldDuration(float seconds);
+    float getHoldDuration() const;
+    bool isHolding() const;
 
     void update(float dt);
     void render(sf::RenderWindow& window);

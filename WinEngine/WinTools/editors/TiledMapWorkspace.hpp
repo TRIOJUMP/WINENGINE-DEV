@@ -1,7 +1,9 @@
 #pragma once
 
+#include <win/Gameplay/Dungeon.hpp>
 #include <win/Graphics/MapLoader.hpp>
 
+#include <cstddef>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -14,7 +16,7 @@ class TiledMapViewport {
 public:
     void configure(const sf::FloatRect& screenBounds, sf::Vector2f mapSize) noexcept {
         m_screenBounds = screenBounds;
-        m_mapCenter = {mapSize.x * 0.5f, mapSize.y * 0.5f};
+        m_mapSize = mapSize;
         const float widthScale = mapSize.x > 0.f
             ? screenBounds.size.x / mapSize.x : 1.f;
         const float heightScale = mapSize.y > 0.f
@@ -22,28 +24,20 @@ public:
         m_fitScale = std::max(0.001f, std::min(widthScale, heightScale));
     }
 
+    // La vue est mémorisée par son centre en coordonnées MONDE (et non par un décalage en pixels) :
+    // elle reste en place quand la fenêtre change de taille.
     sf::Vector2f screenToWorld(sf::Vector2f screen) const noexcept {
         const float scale = combinedScale();
-        const sf::Vector2f screenCenter{
-            m_screenBounds.position.x + m_screenBounds.size.x * 0.5f,
-            m_screenBounds.position.y + m_screenBounds.size.y * 0.5f
-        };
-        return {
-            m_mapCenter.x + (screen.x - screenCenter.x - m_pan.x) / scale,
-            m_mapCenter.y + (screen.y - screenCenter.y - m_pan.y) / scale
-        };
+        const sf::Vector2f middle = screenCenter();
+        return {m_center.x + (screen.x - middle.x) / scale,
+                m_center.y + (screen.y - middle.y) / scale};
     }
 
     sf::Vector2f worldToScreen(sf::Vector2f world) const noexcept {
         const float scale = combinedScale();
-        const sf::Vector2f screenCenter{
-            m_screenBounds.position.x + m_screenBounds.size.x * 0.5f,
-            m_screenBounds.position.y + m_screenBounds.size.y * 0.5f
-        };
-        return {
-            screenCenter.x + m_pan.x + (world.x - m_mapCenter.x) * scale,
-            screenCenter.y + m_pan.y + (world.y - m_mapCenter.y) * scale
-        };
+        const sf::Vector2f middle = screenCenter();
+        return {middle.x + (world.x - m_center.x) * scale,
+                middle.y + (world.y - m_center.y) * scale};
     }
 
     bool contains(sf::Vector2f screen) const noexcept {
@@ -55,8 +49,9 @@ public:
 
     void panBy(sf::Vector2f screenDelta) noexcept {
         if (std::isfinite(screenDelta.x) && std::isfinite(screenDelta.y)) {
-            m_pan.x += screenDelta.x;
-            m_pan.y += screenDelta.y;
+            const float scale = combinedScale();
+            m_center.x -= screenDelta.x / scale;
+            m_center.y -= screenDelta.y / scale;
         }
     }
 
@@ -67,42 +62,50 @@ public:
         const sf::Vector2f anchor = screenToWorld(screen);
         m_zoom = std::clamp(m_zoom * factor, 0.05f, 16.f);
         const float scale = combinedScale();
-        const sf::Vector2f screenCenter{
-            m_screenBounds.position.x + m_screenBounds.size.x * 0.5f,
-            m_screenBounds.position.y + m_screenBounds.size.y * 0.5f
-        };
-        m_pan = {
-            screen.x - screenCenter.x - (anchor.x - m_mapCenter.x) * scale,
-            screen.y - screenCenter.y - (anchor.y - m_mapCenter.y) * scale
-        };
+        const sf::Vector2f middle = screenCenter();
+        m_center = {anchor.x - (screen.x - middle.x) / scale,
+                    anchor.y - (screen.y - middle.y) / scale};
     }
 
+    // Vue sur l'origine (0,0) au zoom initial.
     void reset() noexcept {
-        m_pan = {};
+        m_center = {};
         m_zoom = 1.f;
     }
+
+    // Carte entière, centrée.
+    void fitToMap() noexcept {
+        m_zoom = 1.f;
+        m_center = {m_mapSize.x * 0.5f, m_mapSize.y * 0.5f};
+    }
+
+    void centerOn(sf::Vector2f world) noexcept { m_center = world; }
 
     sf::Vector2f getViewSize() const noexcept {
         const float scale = combinedScale();
         return {m_screenBounds.size.x / scale, m_screenBounds.size.y / scale};
     }
 
-    sf::Vector2f getViewCenter() const noexcept {
-        const float scale = combinedScale();
-        return {m_mapCenter.x - m_pan.x / scale,
-                m_mapCenter.y - m_pan.y / scale};
-    }
-
+    sf::Vector2f getViewCenter() const noexcept { return m_center; }
     float getScale() const noexcept { return combinedScale(); }
     float getZoom() const noexcept { return m_zoom; }
-    sf::Vector2f getPan() const noexcept { return m_pan; }
+    // Décalage écran de l'origine par rapport au milieu du viewport.
+    sf::Vector2f getPan() const noexcept {
+        const float scale = combinedScale();
+        return {-m_center.x * scale, -m_center.y * scale};
+    }
 
 private:
     sf::FloatRect m_screenBounds{{0.f, 0.f}, {1.f, 1.f}};
-    sf::Vector2f m_mapCenter{0.5f, 0.5f};
-    sf::Vector2f m_pan{};
+    sf::Vector2f m_mapSize{1.f, 1.f};
+    sf::Vector2f m_center{0.f, 0.f};
     float m_fitScale = 1.f;
     float m_zoom = 1.f;
+
+    sf::Vector2f screenCenter() const noexcept {
+        return {m_screenBounds.position.x + m_screenBounds.size.x * 0.5f,
+                m_screenBounds.position.y + m_screenBounds.size.y * 0.5f};
+    }
 
     float combinedScale() const noexcept {
         return std::max(0.001f, m_fitScale * m_zoom);
@@ -112,8 +115,14 @@ private:
 class TiledMapWorkspace {
 public:
     bool load(const std::filesystem::path& path, std::string* error = nullptr);
+    bool reload(std::string* error = nullptr);
     bool addEntity(const std::string& name, const std::string& entityType,
                    const sf::Vector2f& localPosition, std::string* error = nullptr);
+    bool addEntityWithAsset(const std::string& name, const std::string& entityType,
+                            const std::string& assetRef,
+                            const sf::Vector2f& localPosition,
+                            std::string* error = nullptr);
+    bool removeEntity(std::size_t index);
     bool save(std::string* error = nullptr) const;
 
     bool isLoaded() const { return !m_path.empty() && m_map.isLoaded(); }
@@ -126,6 +135,46 @@ private:
     MapLoader m_map;
     std::filesystem::path m_path;
     std::vector<MapObject> m_runtimeEntities;
+};
+
+// Assemblage de salles Tiled avec win::Dungeon (sans fenêtre : testable).
+class RoomAssembly {
+private:
+    std::vector<Dungeon::RoomTemplate> m_templates;
+    Dungeon::Layout m_layout;
+    Dungeon::RoomMaps m_rooms;
+
+    void clearResult();
+    bool hasPartner(std::size_t index) const;
+
+public:
+    struct Settings {
+        unsigned seed = 1;
+        int roomCount = 8;
+        int startTemplate = 0;
+        bool closeOpenDoors = true;
+        bool allowRotation = false;   // en plus des réglages écrits dans les cartes
+        bool checkDoorWidths = true;
+        bool balanceTemplates = true;   // répartit les salles entre les modèles
+    };
+
+    bool addTemplate(const std::filesystem::path& path, std::string* error = nullptr);
+    void removeTemplate(std::size_t index);
+    void clearTemplates();
+    bool generate(std::string* error = nullptr);
+
+    const std::vector<Dungeon::RoomTemplate>& templates() const noexcept { return m_templates; }
+    const Dungeon::Layout& layout() const noexcept { return m_layout; }
+    Dungeon::RoomMaps& rooms() noexcept { return m_rooms; }
+    bool hasResult() const noexcept { return m_rooms.size() > 0; }
+    // Nombre de salles placées par modèle, dans l'ordre de templates().
+    std::vector<int> usage() const;
+    // Une ligne par modèle absent du résultat, avec la raison.
+    std::vector<std::string> unusedReasons() const;
+    // Emprise de toutes les salles placées (vide sans résultat).
+    sf::FloatRect bounds() const noexcept;
+
+    Settings settings;
 };
 
 } // namespace win::tools

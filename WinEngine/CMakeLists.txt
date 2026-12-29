@@ -88,6 +88,17 @@ find_library(WINENGINE_PUGIXML_LIBRARY
     NO_DEFAULT_PATH
     REQUIRED)
 
+# --- Video : FFmpeg (pacman -S mingw-w64-ucrt-x86_64-ffmpeg) ---
+set(WINENGINE_FFMPEG_LIBRARIES)
+foreach(component avformat avcodec swscale swresample avutil)
+    find_library(WINENGINE_${component}_LIBRARY
+        NAMES ${component}
+        PATHS "${WINENGINE_MINGW_ROOT}/lib"
+        NO_DEFAULT_PATH
+        REQUIRED)
+    list(APPEND WINENGINE_FFMPEG_LIBRARIES "${WINENGINE_${component}_LIBRARY}")
+endforeach()
+
 file(GLOB_RECURSE WINENGINE_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 if(NOT WINENGINE_ENABLE_EOS)
@@ -132,7 +143,8 @@ target_link_libraries(WinEngine
         "${WINENGINE_BOX2D_LIBRARY}"
         "${WINENGINE_LUA_LIBRARY}"
         "${WINENGINE_TMXLITE_LIBRARY}"
-        "${WINENGINE_PUGIXML_LIBRARY}")
+        "${WINENGINE_PUGIXML_LIBRARY}"
+        ${WINENGINE_FFMPEG_LIBRARIES})
 
 if(WINENGINE_ENABLE_GGPO)
     target_link_libraries(WinEngine PUBLIC GGPO)

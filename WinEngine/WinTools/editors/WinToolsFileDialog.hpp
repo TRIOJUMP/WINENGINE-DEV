@@ -11,7 +11,22 @@ namespace win::tools {
 enum class WinToolsFileDialogKind {
     OpenAnimation,
     SaveAnimationAs,
-    OpenTiledMap
+    OpenTiledMap,
+    OpenEntity,
+    SaveEntityAs,
+    OpenCharacter,
+    SaveCharacterAs,
+    OpenAudioFile,
+    OpenAudioBank,
+    SaveAudioBankAs,
+    OpenParticleFile,
+    SaveParticleFileAs,
+    OpenImageFile,
+    SavePackedSheet,
+    OpenPalette,
+    SavePaletteAs,
+    OpenCutterJson,
+    SaveCutterJson
 };
 
 struct WinToolsFileDialogRequest {

@@ -527,6 +527,112 @@ void Transition::setTransitionSound(TransitionType type, const std::string& soun
     m_typeSounds[static_cast<int>(type)] = {soundName, std::clamp(volume, 0.f, 1.f)};
 }
 
+void Transition::setVideoManager(win::Video::VideoManager& videos) {
+    m_videoManager = &videos;
+    m_videoAlive = videos.lifetimeToken();
+}
+
+win::Video::VideoPlayer* Transition::videoPlayer() const {
+    return m_videoAlive.expired() ? nullptr : m_videoManager->get(m_video.video);
+}
+
+bool Transition::playVideo(const VideoTransition& transition, std::function<void()> onCut,
+                           std::function<void()> onComplete) {
+    if (m_current.active) return false;   // comme play() : une seule transition a la fois
+    m_video = transition;
+    win::Video::VideoPlayer* player = videoPlayer();
+    if (!player || m_videoManager->currentCutscene() == transition.video) {
+        if (onCut) onCut();
+        if (onComplete) onComplete();
+        return false;
+    }
+
+    m_current = TransitionData();
+    m_current.type = TransitionType::Video;
+    m_current.state = TransitionState::FadeOut;
+    m_current.duration = static_cast<float>(player->duration());
+    m_current.active = true;
+    m_current.freezeUpdate = transition.freezeGame;
+    m_current.onComplete = std::move(onComplete);
+    m_onCut = std::move(onCut);
+    m_hasCapture = false;
+    ++m_videoSerial;
+
+    m_savedVolume = player->volume();
+    m_savedMuted = player->isMuted();
+    m_savedLoop = player->isLoop();
+    m_videoManager->setExternallyDriven(transition.video, true);
+    player->stop();
+    player->setLoop(false);
+    player->setVolume(m_savedVolume * transition.videoVolume);
+    player->setMuted(m_savedMuted || !transition.videoSound || !m_soundEnabled);
+    player->play();
+    m_videoRunning = true;
+
+    if (m_soundEnabled && m_audioManager) {
+        std::string name = transition.sound;
+        float volume = transition.soundVolume;
+        if (name.empty()) {   // sinon le son defini par setTransitionSound(TransitionType::Video, ...)
+            auto it = m_typeSounds.find(static_cast<int>(TransitionType::Video));
+            if (it != m_typeSounds.end()) { name = it->second.first; volume = it->second.second; }
+        }
+        if (!name.empty() && m_audioManager->isLoaded(name)) m_audioManager->playSFX(name, volume);
+    }
+    return true;
+}
+
+void Transition::releaseVideo() {
+    if (!m_videoRunning) return;
+    m_videoRunning = false;
+    if (auto* player = videoPlayer()) {
+        player->stop();
+        player->setLoop(m_savedLoop);
+        player->setVolume(m_savedVolume);
+        player->setMuted(m_savedMuted);
+        m_videoManager->setExternallyDriven(m_video.video, false);
+    }
+}
+
+void Transition::updateVideo(float dt) {
+    win::Video::VideoPlayer* player = videoPlayer();
+    if (player) player->update(dt);
+
+    using State = win::Video::VideoState;
+    const bool ended = !player || (player->state() != State::Playing && player->state() != State::Paused);
+    const double duration = player ? player->duration() : 0.0;
+    const double time = player ? player->time() : 0.0;
+    const double cut = m_video.cutTime >= 0.f ? m_video.cutTime : duration * 0.5;
+    if (!ended && duration > 0.0)
+        m_current.progress = m_current.easedProgress = static_cast<float>(std::min(1.0, time / duration));
+
+    const unsigned int serial = m_videoSerial;
+    if (!m_current.midpointCalled && (ended || time >= cut)) {
+        m_current.midpointCalled = true;
+        auto callback = std::move(m_onCut);
+        m_onCut = nullptr;
+        if (callback) callback();
+        // le callback a pu arreter cette transition ou en lancer une autre
+        if (!m_current.active || serial != m_videoSerial) return;
+    }
+    if (!ended) return;
+
+    releaseVideo();
+    m_current.progress = m_current.easedProgress = 1.f;
+    m_current.active = false;
+    m_current.state = TransitionState::Idle;
+    auto callback = std::move(m_current.onComplete);
+    m_current.onComplete = nullptr;
+    if (callback) callback();
+}
+
+void Transition::renderVideo(sf::RenderWindow& window) {
+    if (auto* player = videoPlayer()) {
+        const sf::Vector2u size = window.getSize();
+        player->draw(window, sf::FloatRect({0.f, 0.f}, {static_cast<float>(size.x), static_cast<float>(size.y)}),
+                     m_video.fit);
+    }
+}
+
 void Transition::playStartSound(TransitionType type) {
     if (!m_soundEnabled || !m_audioManager) return;
     auto it = m_typeSounds.find(static_cast<int>(type));
@@ -730,9 +836,39 @@ void Transition::registerCustom(const std::string& name, std::function<void(sf::
     m_customTransitions[name] = renderFunc;
 }
 
+float Transition::directionalProgress() const {
+    if (m_current.state == TransitionState::FadeIn) {
+        return 1.f - m_current.easedProgress;
+    }
+    return m_current.easedProgress;
+}
+
+void Transition::playOut(TransitionType type, float duration, std::function<void()> onComplete) {
+    play(type, duration, std::move(onComplete));
+    m_current.state = TransitionState::FadeOut;
+}
+
+void Transition::playIn(TransitionType type, float duration, std::function<void()> onComplete) {
+    play(type, duration, std::move(onComplete));
+    m_current.state = TransitionState::FadeIn;
+}
+
 void Transition::playCustom(const std::string& name, float duration, std::function<void()> onComplete) {
-    play(TransitionType::Custom, duration, onComplete);
+    playCustom(name, duration, TransitionState::FadeOut, std::move(onComplete));
+}
+
+void Transition::playCustom(const std::string& name, float duration, TransitionState state, std::function<void()> onComplete) {
+    play(TransitionType::Custom, duration, std::move(onComplete));
+    m_current.state = (state == TransitionState::FadeIn) ? TransitionState::FadeIn : TransitionState::FadeOut;
     m_current.customName = name;
+}
+
+void Transition::playCustomOut(const std::string& name, float duration, std::function<void()> onComplete) {
+    playCustom(name, duration, TransitionState::FadeOut, std::move(onComplete));
+}
+
+void Transition::playCustomIn(const std::string& name, float duration, std::function<void()> onComplete) {
+    playCustom(name, duration, TransitionState::FadeIn, std::move(onComplete));
 }
 
 // =========================================================
@@ -745,11 +881,18 @@ float Transition::getEasedProgress() const { return m_current.easedProgress; }
 void Transition::setColor(const sf::Color& color) { m_current.color = color; }
 void Transition::setCustomParam(float param1, float param2) { m_current.customParam1 = param1; m_current.customParam2 = param2; }
 void Transition::setCustomIntParam(int param) { m_current.customIntParam = param; }
-void Transition::stop() { m_current.active = false; }
+void Transition::setHoldDuration(float seconds) { m_current.holdDuration = std::max(0.f, seconds); }
+float Transition::getHoldDuration() const { return m_current.holdDuration; }
+bool Transition::isHolding() const {
+    return m_current.active && m_current.progress >= 1.f && m_current.holdTimer < m_current.holdDuration;
+}
+void Transition::stop() { releaseVideo(); m_current.active = false; }
 void Transition::reset() {
+    releaseVideo();
     m_current.active = false;
     m_current.progress = 0.f;
     m_current.timer = 0.f;
+    m_current.holdTimer = 0.f;
     m_current.state = TransitionState::Idle;
     m_hasCapture = false;
     m_shatterShards.clear();
@@ -757,7 +900,7 @@ void Transition::reset() {
 
 float Transition::getCameraZoomFactor() const {
     if (!m_current.active) return 1.0f;
-    float p = m_current.easedProgress;
+    float p = directionalProgress();
     if (m_current.type == TransitionType::ZoomOut) {
         // Recule la caméra : la vue s'élargit (1x -> 2.8x)
         return 1.0f + p * 1.8f;
@@ -782,6 +925,7 @@ void Transition::applyCameraView(sf::RenderWindow& window, const sf::View& baseV
 // =========================================================
 void Transition::update(float dt) {
     if (!m_current.active) return;
+    if (m_current.type == TransitionType::Video && m_videoRunning) { updateVideo(dt); return; }
 
     m_dissolveTime += dt;
     m_current.timer += dt;
@@ -792,8 +936,18 @@ void Transition::update(float dt) {
     if (m_current.onProgress) m_current.onProgress(m_current.easedProgress);
 
     if (m_current.progress >= 1.f || m_current.duration <= 0.f) {
+        m_current.progress = 1.f;
+        m_current.easedProgress = ease(1.f, m_current.easing);
+        if (m_current.holdDuration > 0.f && m_current.holdTimer < m_current.holdDuration) {
+            m_current.holdTimer += dt;
+            if (m_current.holdTimer < m_current.holdDuration) {
+                return;
+            }
+        }
+
         m_current.active = false;
         m_current.state = TransitionState::Idle;
+        m_current.holdTimer = 0.f;
         m_hasCapture = false;
 
         auto callback = m_current.onComplete;
@@ -821,8 +975,7 @@ void Transition::render(sf::RenderWindow& window) {
                                m_current.type == TransitionType::Mosaic ||
                                m_current.type == TransitionType::GlitchTear ||
                                m_current.type == TransitionType::TVShutdown ||
-                               m_current.type == TransitionType::Dissolve ||
-                               m_current.type == TransitionType::Custom);
+                               m_current.type == TransitionType::Dissolve);
     if (needsCapture && m_current.state == TransitionState::FadeOut && (!m_hasCapture || !m_current.freezeUpdate) && m_current.progress > 0.f) {
         captureScreen(window);
     }
@@ -865,13 +1018,8 @@ void Transition::render(sf::RenderWindow& window) {
         case TransitionType::TVShutdown: renderTVShutdown(window); break;
         case TransitionType::IrisBox: renderIrisBox(window); break;
         case TransitionType::Dissolve: renderDissolve(window); break;
+        case TransitionType::Video: renderVideo(window); break;
         case TransitionType::Custom:
-            if (m_hasCapture && m_current.state == TransitionState::FadeOut) {
-                sf::Sprite capturedSprite(m_screenCapture.getTexture());
-                auto cs = m_screenCapture.getSize();
-                capturedSprite.setScale({static_cast<float>(winSize.x) / cs.x, static_cast<float>(winSize.y) / cs.y});
-                window.draw(capturedSprite);
-            }
             if (m_customTransitions.count(m_current.customName)) {
                 m_customTransitions[m_current.customName](window, m_current.easedProgress, m_current);
             }
@@ -885,9 +1033,7 @@ void Transition::render(sf::RenderWindow& window) {
 void Transition::renderFade(sf::RenderWindow& window) {
     sf::Vector2u ws = window.getSize();
     sf::RectangleShape rect({static_cast<float>(ws.x), static_cast<float>(ws.y)});
-    float alpha = (m_current.state == TransitionState::FadeOut)
-        ? m_current.progress * 255.f
-        : (1.f - m_current.progress) * 255.f;
+    float alpha = directionalProgress() * 255.f;
     sf::Color c = m_current.color;
     c.a = static_cast<uint8_t>(std::min(255.f, std::max(0.f, alpha)));
     rect.setFillColor(c);
@@ -897,7 +1043,7 @@ void Transition::renderFade(sf::RenderWindow& window) {
 void Transition::renderSlide(sf::RenderWindow& window, TransitionType type) {
     sf::Vector2u ws = window.getSize();
     float w = static_cast<float>(ws.x), h = static_cast<float>(ws.y);
-    float p = m_current.easedProgress;
+    float p = directionalProgress();
 
     sf::RectangleShape rect({w, h});
     rect.setFillColor(m_current.color);
@@ -916,7 +1062,7 @@ void Transition::renderZoom(sf::RenderWindow& window, TransitionType /*type*/) {
     // Ici on applique uniquement un fondu progressif propre en fin de zoom (sans capturer de photo).
     sf::Vector2u ws = window.getSize();
     float w = static_cast<float>(ws.x), h = static_cast<float>(ws.y);
-    float p = m_current.easedProgress;
+    float p = directionalProgress();
     float fadeP = std::clamp((p - 0.35f) / 0.65f, 0.f, 1.f);
 
     sf::RectangleShape rect({w, h});
@@ -929,7 +1075,7 @@ void Transition::renderZoom(sf::RenderWindow& window, TransitionType /*type*/) {
 void Transition::renderWipe(sf::RenderWindow& window) {
     sf::Vector2u ws = window.getSize();
     float w = static_cast<float>(ws.x), h = static_cast<float>(ws.y);
-    float p = m_current.easedProgress;
+    float p = directionalProgress();
 
     sf::RectangleShape rect({w * p, h});
     rect.setFillColor(m_current.color);
@@ -939,7 +1085,7 @@ void Transition::renderWipe(sf::RenderWindow& window) {
 void Transition::renderCircleWipe(sf::RenderWindow& window) {
     sf::Vector2u ws = window.getSize();
     float w = static_cast<float>(ws.x), h = static_cast<float>(ws.y);
-    float p = m_current.easedProgress;
+    float p = directionalProgress();
     float maxR = std::sqrt(w * w + h * h) * 0.5f;
     float radius = maxR * (1.f - p);
 
@@ -984,7 +1130,7 @@ void Transition::renderFlash(sf::RenderWindow& window) {
 void Transition::renderFlip(sf::RenderWindow& window, TransitionType type) {
     sf::Vector2u ws = window.getSize();
     float w = static_cast<float>(ws.x), h = static_cast<float>(ws.y);
-    float p = m_current.easedProgress;
+    float p = directionalProgress();
 
     sf::RectangleShape rect({w, h});
     rect.setOrigin({w * 0.5f, h * 0.5f});
@@ -1003,7 +1149,7 @@ void Transition::renderFlip(sf::RenderWindow& window, TransitionType type) {
 void Transition::renderRotate(sf::RenderWindow& window) {
     sf::Vector2u ws = window.getSize();
     float w = static_cast<float>(ws.x), h = static_cast<float>(ws.y);
-    float p = m_current.easedProgress;
+    float p = directionalProgress();
     float rotations = m_current.customParam1 > 0.f ? m_current.customParam1 : 1.f;
     float angle = 360.f * rotations * p;
 
@@ -1024,7 +1170,7 @@ void Transition::renderBlur(sf::RenderWindow& window) {
     }
     sf::Vector2u ws = window.getSize();
     float w = static_cast<float>(ws.x), h = static_cast<float>(ws.y);
-    float p = m_current.easedProgress;
+    float p = directionalProgress();
     float radius = 16.f * p;
 
     sf::Sprite capturedSprite(m_screenCapture.getTexture());
@@ -1045,7 +1191,7 @@ void Transition::renderBlur(sf::RenderWindow& window) {
 void Transition::renderMosaic(sf::RenderWindow& window) {
     sf::Vector2u ws = window.getSize();
     float w = static_cast<float>(ws.x), h = static_cast<float>(ws.y);
-    float p = m_current.easedProgress;
+    float p = directionalProgress();
     int startSize = m_current.customIntParam > 0 ? m_current.customIntParam : 4;
     int endSize = static_cast<int>(m_current.customParam1);
     if (endSize <= 0) endSize = 64;
@@ -1070,7 +1216,7 @@ void Transition::renderMosaic(sf::RenderWindow& window) {
 void Transition::renderRadialWipe(sf::RenderWindow& window) {
     sf::Vector2u ws = window.getSize();
     float w = static_cast<float>(ws.x), h = static_cast<float>(ws.y);
-    float p = m_current.easedProgress;
+    float p = directionalProgress();
     float angle = 360.f * p;
 
     sf::Vector2f center{w * 0.5f, h * 0.5f};
@@ -1087,7 +1233,7 @@ void Transition::renderRadialWipe(sf::RenderWindow& window) {
 
 void Transition::renderCrossFade(sf::RenderWindow& window) {
     sf::Vector2u ws = window.getSize();
-    float p = m_current.easedProgress;
+    float p = directionalProgress();
     sf::RectangleShape rect({static_cast<float>(ws.x), static_cast<float>(ws.y)});
     sf::Color finalColor(
         static_cast<uint8_t>(m_current.startColor.r + (m_current.endColor.r - m_current.startColor.r) * p),
@@ -1315,7 +1461,7 @@ void Transition::renderShatter(sf::RenderWindow& window) {
 void Transition::renderCurtains(sf::RenderWindow& window) {
     sf::Vector2u ws = window.getSize();
     float w = static_cast<float>(ws.x), h = static_cast<float>(ws.y);
-    float p = m_current.easedProgress;
+    float p = directionalProgress();
     float halfW = (w * 0.5f) * p;
 
     sf::RectangleShape left({halfW, h});
@@ -1333,7 +1479,7 @@ void Transition::renderCurtains(sf::RenderWindow& window) {
 void Transition::renderBlinds(sf::RenderWindow& window) {
     sf::Vector2u ws = window.getSize();
     float w = static_cast<float>(ws.x), h = static_cast<float>(ws.y);
-    float p = m_current.easedProgress;
+    float p = directionalProgress();
     int count = m_current.customIntParam > 0 ? m_current.customIntParam : 12;
     float slatH = h / count;
 
@@ -1390,7 +1536,7 @@ void Transition::renderGlitchTear(sf::RenderWindow& window) {
 void Transition::renderDiamondWipe(sf::RenderWindow& window) {
     sf::Vector2u ws = window.getSize();
     float w = static_cast<float>(ws.x), h = static_cast<float>(ws.y);
-    float p = m_current.easedProgress;
+    float p = directionalProgress();
     const int cols = 16, rows = 9;
     float cw = w / cols, ch = h / rows;
     sf::VertexArray batch(sf::PrimitiveType::Triangles);
@@ -1418,7 +1564,7 @@ void Transition::renderDiamondWipe(sf::RenderWindow& window) {
 void Transition::renderSplit(sf::RenderWindow& window, bool horizontal) {
     sf::Vector2u ws = window.getSize();
     float w = static_cast<float>(ws.x), h = static_cast<float>(ws.y);
-    float p = m_current.easedProgress;
+    float p = directionalProgress();
     if (horizontal) {
         float hh = (h * 0.5f) * p;
         sf::RectangleShape top({w, hh}); top.setPosition({0.f, 0.f}); top.setFillColor(m_current.color);
@@ -1523,7 +1669,7 @@ void Transition::renderTVShutdown(sf::RenderWindow& window) {
 void Transition::renderIrisBox(sf::RenderWindow& window) {
     sf::Vector2u ws = window.getSize();
     float w = static_cast<float>(ws.x), h = static_cast<float>(ws.y);
-    float p = m_current.easedProgress;
+    float p = directionalProgress();
     float bw = (w * 0.5f) * p;
     float bh = (h * 0.5f) * p;
     sf::RectangleShape top({w, bh}); top.setFillColor(m_current.color);
@@ -1543,7 +1689,7 @@ void Transition::renderDissolve(sf::RenderWindow& window) {
 
     sf::Vector2u ws = window.getSize();
     float w = static_cast<float>(ws.x), h = static_cast<float>(ws.y);
-    float p = m_current.easedProgress;
+    float p = directionalProgress();
 
     sf::RectangleShape backdrop({w, h});
     sf::Color bgCol = (m_current.color.a > 0) ? m_current.color : sf::Color(8, 10, 18);

@@ -76,6 +76,21 @@ struct LevelCurve {
     long long xpForNext(int level) const;
 };
 
+// Regle d'evolution automatique d'une ressource (faim, stress, carburant...).
+// La regle agit si TOUTES ses conditions sont vraies. Comme la courbe de niveau,
+// c'est de la configuration : elle n'est pas sauvegardee, redefinis-la au demarrage.
+struct ResourceRule {
+    enum class When { Always, Below, Above };
+
+    std::string id;                  // meme id = remplacement
+    std::string resource;            // ressource modifiee
+    float perSecond = 0.f;           // negatif = diminue
+    When when = When::Always;        // condition optionnelle sur une autre ressource
+    std::string watched;             // ressource observee
+    float ratio = 0.f;               // seuil entre 0 et 1 (Below : <=, Above : >=)
+    std::function<bool()> condition; // condition libre (ex. "le joueur court")
+};
+
 class StatSheet {
 private:
     struct StatData {
@@ -94,6 +109,7 @@ private:
     std::unordered_map<std::string, StatData> m_stats;
     std::vector<Modifier> m_mods;
     std::unordered_map<std::string, Resource> m_resources;
+    std::vector<ResourceRule> m_rules;
     int m_level = 1;
     long long m_xp = 0;
     LevelCurve m_curve;
@@ -142,6 +158,11 @@ public:
     bool spendResource(const std::string& name, float amount);    // false (sans rien retirer) si insuffisant
     void fillResource(const std::string& name);
     bool isDepleted(const std::string& name) const { return hasResource(name) && getResource(name) <= 0.f; }
+
+    // --- regles automatiques (appliquees par update) ---
+    void addResourceRule(ResourceRule rule);
+    bool removeResourceRule(const std::string& id);
+    void clearResourceRules() { m_rules.clear(); }
 
     // --- niveau / experience ---
     void setLevelCurve(const LevelCurve& curve) { m_curve = curve; }

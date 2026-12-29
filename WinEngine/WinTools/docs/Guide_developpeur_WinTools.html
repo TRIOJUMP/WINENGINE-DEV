@@ -119,20 +119,20 @@
 <div class="layout">
   <nav aria-label="Sommaire">
     <div class="brand">WINTOOLS</div>
-    <div class="sub">Guide développeur · édition 1</div>
+    <div class="sub">Guide développeur · édition 2</div>
     <div class="group">Prise en main</div>
-    <a href="#mission">1. Mission et limites</a>
+    <a href="#mission">1. Mission et principes</a>
     <a href="#architecture">2. Architecture</a>
     <a href="#demarrer">3. Compiler et démarrer</a>
-    <a href="#workflow">4. Flux de travail</a>
-    <div class="group">Édition</div>
-    <a href="#preview">5. Aperçu et timeline</a>
-    <a href="#cutter">6. Découper une spritesheet</a>
-    <a href="#boxes">7. Boxes et grille</a>
-    <a href="#backgrounds">8. Fonds et icônes</a>
-    <a href="#palette">9. Palettes et API C++</a>
+    <a href="#navigation">4. Onglets et grille unifiée</a>
+    <div class="group">Ateliers</div>
+    <a href="#animation">5. Animation &amp; Add frame</a>
+    <a href="#cutter">6. Spritesheet Cutter</a>
+    <a href="#palette">7. Palettes auto (.wtpal)</a>
+    <a href="#boxes">8. Boxes, pivots et snap</a>
+    <a href="#ateliers">9. Entité, Fighter &amp; Tiled</a>
+    <a href="#connecteurs">10. Audio &amp; Particules</a>
     <div class="group">Développement</div>
-    <a href="#modules">10. Ajouter un panneau</a>
     <a href="#cpp">11. Parcours C++</a>
     <a href="#bibliotheques">12. Bibliothèques utilisées</a>
     <a href="#depannage">13. Dépannage et limites</a>
@@ -140,9 +140,9 @@
   <main>
     <header class="cover">
       <div class="eyebrow">Manuel de conception et d’implémentation</div>
-      <h1>Créer des outils 2D avec WinTools</h1>
-      <p>Un guide pratique pour comprendre l’éditeur, traiter spritesheets, animations, palettes et boxes, puis contribuer au code sans mélanger l’application à l’API du moteur.</p>
-      <div class="edition">WinEngine · documentation française · 26 décembre 2026</div>
+      <h1>WinTools : hub d’intégration WinEngine</h1>
+      <p>Un guide pratique en français pour utiliser et faire évoluer les ateliers Animation, Cutter, Palettes, Entité, FightingCharacter, Niveau Tiled, Audio et Particules sans réinventer vos outils externes.</p>
+      <div class="edition">WinEngine · documentation française · 28 décembre 2026</div>
       <svg viewBox="0 0 440 230" role="img" aria-label="Illustration d’une timeline de sprites et de boîtes">
         <rect x="10" y="12" width="420" height="208" rx="18" fill="#0c2033" stroke="#a8d8e8" stroke-opacity=".5"/>
         <rect x="29" y="30" width="382" height="128" rx="9" fill="#1b344b"/>
@@ -159,217 +159,157 @@
       </svg>
     </header>
 
-    <p class="lead">WinTools est une application de bureau séparée du jeu. Elle organise le travail d’animation 2D autour d’une image source, d’une timeline, d’outils de découpe et de panneaux de propriétés. Les assets runtime restent chargeables par le moteur sans lancer l’éditeur.</p>
+    <p class="lead">WinTools est une application de bureau séparée du jeu qui connecte vos assets aux sous-systèmes natifs de WinEngine. Chaque atelier s’ouvre dans un onglet persistant fermable, partage la même grille adaptative centrée sur <code>(0, 0)</code> et démarre vierge sur « Nouveau ».</p>
 
     <section class="section" id="mission">
       <h2><span class="num">01</span>Mission, périmètre et principes</h2>
-      <p>Le premier objectif de WinTools est d’accélérer la préparation de personnages 2D : repérer les frames, régler leur durée et pivot, dessiner des hitboxes/hurtboxes, préparer des palettes et exporter des images découpées.</p>
+      <p>WinTools est un <b>hub d’intégration WinEngine</b> orienté intention : l’utilisateur choisit dès l’accueil ce qu’il vient faire (Animation, Entité, FightingCharacter, Niveau Tiled, Audio ou Particules).</p>
       <div class="grid3">
-        <div class="tile"><b>Application dédiée</b>Le programme et ses panneaux vivent sous <code>WinTools/</code>. Ils ne sont ni un sous-système de jeu ni une copie dans l’API publiée.</div>
-        <div class="tile"><b>Runtime réutilisable</b>Les structures animation/palette consommées par un jeu restent sous <code>include/win/</code> et <code>src/win/</code>.</div>
-        <div class="tile"><b>Formats neutres</b>Les documents WinTools sont indépendants de MUGEN/IKEMEN. Aucun format de plugins/extensions n’est fixé dans ce guide.</div>
+        <div class="tile"><b>Zéro réinvention</b>Tiled reste l’éditeur de cartes <code>.tmx</code>. Les DAW / logiciels audio et éditeurs de dessin restent externes. WinTools connecte directement le moteur.</div>
+        <div class="tile"><b>Départ strictement vierge</b>« Nouveau » crée un document vide (0 frame, 0 coup, stats neutres). Les presets (<i>Exemple Idle</i>, <i>+ Pack exemple</i>) sont optionnels.</div>
+        <div class="tile"><b>Application séparée</b>Tout l’éditeur vit sous <code>WinTools/</code> afin de ne jamais modifier le runtime <code>include/win/</code> ni <code>src/win/</code>.</div>
       </div>
-      <div class="callout warn"><b>Frontière de conception.</b> Les extensions chargeables par l’éditeur demandent une décision séparée sur la sécurité, le cycle de vie, la compatibilité et le format. L’application offre une architecture interne modulaire, sans loader ni contrat de plugin.</div>
-      <p>Les suffixes <code>.wta.json</code>, <code>.wtproject.json</code> et <code>.wtpal.json</code> désignent respectivement des documents d’animation, de projet et de palette. Ce sont des données JSON éditables, pas des paquets exécutables d’extension. Aucun loader de plugin n’est livré.</p>
-      <p><b>Direction possible, non livrée :</b> l’architecture pourra accueillir plus tard un éditeur de scènes/dialogues et d’écrans ou de screenpack. Ce sont des phases de conception et d’implémentation distinctes. Un système d’extensions avec interpréteur/loader est également reporté jusqu’à la décision sur son contrat, sa sécurité et sa compatibilité; aucun de ces modules n’est présent dans le MVP.</p>
+      <div class="callout teal"><b>Format de documents.</b> Les fichiers <code>.anim.json</code>, <code>.wtentity.json</code>, <code>.fighter.json</code>, <code>.audiobank.json</code> et <code>.wtpal.json</code> sont des fichiers JSON neutres consommables par le moteur sans lancer WinTools.</div>
     </section>
 
     <section class="section" id="architecture">
       <h2><span class="num">02</span>Architecture : éditeur d’un côté, moteur de l’autre</h2>
-      <p>La fenêtre WinTools utilise SFML pour la fenêtre, les textures et l’image, Dear ImGui pour les panneaux, et ImGui-SFML pour faire le pont de rendu. Le code d’édition appelle le cutter existant et construit un document sérialisable. Un jeu utilise uniquement les structures/API runtime nécessaires.</p>
+      <p>La fenêtre WinTools utilise SFML 3 pour la fenêtre, les images, les textures et le rendu 2D, Dear ImGui pour l’interface et les onglets persistants, et ImGui-SFML comme pont. Les ateliers sont compilés sous <code>WinTools/editors/</code> et s’appuient directement sur les API existantes de WinEngine.</p>
       <div class="diagram">
-        <svg viewBox="0 0 940 280" role="img" aria-label="Architecture des dépendances WinTools et WinEngine">
+        <svg viewBox="0 0 940 290" role="img" aria-label="Architecture des dépendances WinTools et WinEngine">
           <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#36859c"/></marker></defs>
-          <rect x="24" y="45" width="274" height="183" rx="14" fill="#eaf3fb" stroke="#3c7eac" stroke-width="2"/>
-          <text x="48" y="78" font-size="19" font-weight="700" fill="#173957">Application WinTools</text>
-          <text x="48" y="112" font-size="14" fill="#314b62">Home · fichiers récents</text>
-          <text x="48" y="138" font-size="14" fill="#314b62">Panneaux Cutter / Palette / Fonds</text>
-          <text x="48" y="164" font-size="14" fill="#314b62">Preview · timeline · boxes</text>
-          <text x="48" y="195" font-size="13" fill="#617385">WinToolsMain.cpp · FrameExporter.cpp</text>
-          <rect x="361" y="68" width="235" height="136" rx="14" fill="#e6f6f3" stroke="#078b8d" stroke-width="2"/>
-          <text x="387" y="101" font-size="18" font-weight="700" fill="#12605c">API partagée</text>
-          <text x="387" y="133" font-size="14" fill="#314b62">AnimationSystem</text>
-          <text x="387" y="158" font-size="14" fill="#314b62">AnimationDocument</text>
-          <text x="387" y="182" font-size="14" fill="#314b62">PaletteAsset</text>
-          <rect x="660" y="45" width="250" height="183" rx="14" fill="#fff6e5" stroke="#d8a234" stroke-width="2"/>
-          <text x="687" y="78" font-size="19" font-weight="700" fill="#634a18">Jeu WinEngine</text>
-          <text x="687" y="112" font-size="14" fill="#51472f">Charge l’image / l’animation</text>
-          <text x="687" y="138" font-size="14" fill="#51472f">Applique palette CPU ou GLSL</text>
-          <text x="687" y="164" font-size="14" fill="#51472f">Utilise ses propres règles de jeu</text>
-          <text x="687" y="195" font-size="13" fill="#71674e">Aucune dépendance à l’éditeur</text>
-          <path d="M298 132 L353 132" stroke="#36859c" stroke-width="3" marker-end="url(#arrow)"/>
-          <path d="M596 132 L652 132" stroke="#36859c" stroke-width="3" marker-end="url(#arrow)"/>
+          <rect x="24" y="34" width="290" height="218" rx="14" fill="#eaf3fb" stroke="#3c7eac" stroke-width="2"/>
+          <text x="48" y="68" font-size="19" font-weight="700" fill="#173957">Application WinTools</text>
+          <text x="48" y="100" font-size="14" fill="#314b62">Accueil &amp; barre d’onglets fermables</text>
+          <text x="48" y="126" font-size="14" fill="#314b62">AnimEditor (Frames, Cutter, Palettes)</text>
+          <text x="48" y="152" font-size="14" fill="#314b62">EntityWorkspace · FightingCharacter</text>
+          <text x="48" y="178" font-size="14" fill="#314b62">TiledMap · Audio · Particules</text>
+          <text x="48" y="206" font-size="13" fill="#617385">WinToolsViewportGrid.hpp (0,0 + grille)</text>
+          <text x="48" y="228" font-size="13" fill="#617385">WinToolsNavigation.hpp · WinToolsMain.cpp</text>
+          <rect x="366" y="54" width="240" height="178" rx="14" fill="#e6f6f3" stroke="#078b8d" stroke-width="2"/>
+          <text x="392" y="88" font-size="18" font-weight="700" fill="#12605c">API WinEngine</text>
+          <text x="392" y="120" font-size="14" fill="#314b62">AnimationSystem / AnimFormat</text>
+          <text x="392" y="145" font-size="14" fill="#314b62">SpriteSheetCutter (5 modes)</text>
+          <text x="392" y="170" font-size="14" fill="#314b62">PaletteAsset (.wtpal.json)</text>
+          <text x="392" y="195" font-size="14" fill="#314b62">Fighting · MapLoader · Audio · VFX</text>
+          <rect x="658" y="45" width="256" height="196" rx="14" fill="#fff6e5" stroke="#d8a234" stroke-width="2"/>
+          <text x="684" y="78" font-size="19" font-weight="700" fill="#634a18">Jeu WinEngine</text>
+          <text x="684" y="112" font-size="14" fill="#51472f">Charge JSON &amp; spritesheets</text>
+          <text x="684" y="138" font-size="14" fill="#51472f">Applique palette CPU ou GLSL</text>
+          <text x="684" y="164" font-size="14" fill="#51472f">Exécute Fighting, Audio, VFX</text>
+          <text x="684" y="195" font-size="13" fill="#71674e">Aucune dépendance à WinTools</text>
+          <path d="M314 143 L358 143" stroke="#36859c" stroke-width="3" marker-end="url(#arrow)"/>
+          <path d="M606 143 L650 143" stroke="#36859c" stroke-width="3" marker-end="url(#arrow)"/>
         </svg>
       </div>
       <table>
-        <thead><tr><th>Zone</th><th>Responsabilité</th><th>Emplacement</th></tr></thead>
+        <thead><tr><th>Fichier / Dossier</th><th>Rôle principal</th></tr></thead>
         <tbody>
-          <tr><td>Interface et état de session</td><td>Navigation, dialogues de fichiers, dessin ImGui, sélection, interaction</td><td><span class="path">WinTools/</span></td></tr>
-          <tr><td>Format et adaptateur runtime</td><td>Validation, JSON d’animation/palette, conversion vers les types moteur</td><td><span class="path">include/win/Tools/</span><br><span class="path">src/win/Tools/</span></td></tr>
-          <tr><td>Cutter existant</td><td>Découpe Grid, RowByRow, ColumnByColumn, Free et ConnectedComponents</td><td><span class="path">include/win/Animation/</span></td></tr>
-          <tr><td>Sorties</td><td>PNG de frames et documents JSON séparés</td><td>Dossier choisi par l’utilisateur</td></tr>
+          <tr><td><span class="path">WinTools/WinToolsMain.cpp</span></td><td><code>WinToolsScene</code>, barre de menus, barre d’onglets persistants, Accueil et dialogues Windows natifs.</td></tr>
+          <tr><td><span class="path">WinTools/editors/WinToolsNavigation.hpp</span></td><td>État de navigation multi-onglets fermables conservant tous les ateliers en mémoire.</td></tr>
+          <tr><td><span class="path">WinTools/editors/WinToolsViewportGrid.hpp</span></td><td>Rendu partagé de la grille adaptative (pas doublant), axes X/Y et marqueur <code>0,0</code>.</td></tr>
+          <tr><td><span class="path">WinTools/editors/AnimEditor.{hpp,cpp}</span></td><td>Animation vierge, spritesheet, <i>Add frame</i>, séquence PNG, <code>SpriteSheetCutter</code> et palettes auto.</td></tr>
+          <tr><td><span class="path">WinTools/editors/EntityWorkspace.{hpp,cpp}</span></td><td>Assemblage <code>.wtentity.json</code> lié aux animations, combattants, sons et VFX.</td></tr>
+          <tr><td><span class="path">WinTools/editors/FightingCharacterWorkspace.{hpp,cpp}</span></td><td>Édition combattant (vierge par défaut) + simulation <b>Test Live 60 Hz</b>.</td></tr>
+          <tr><td><span class="path">WinTools/editors/TiledMapWorkspace.{hpp,cpp}</span></td><td>Viewport Tiled centré sur <code>(0,0)</code>, <code>fitToMap()</code>, calques et objets runtime.</td></tr>
+          <tr><td><span class="path">WinTools/editors/AudioConnector.{hpp,cpp}</span></td><td>Banque <code>.audiobank.json</code> connectée à <code>win::AudioManager</code>.</td></tr>
+          <tr><td><span class="path">WinTools/editors/ParticleConnector.{hpp,cpp}</span></td><td>Connecteur visuel pour <code>win::Effects::ParticleSystem</code>.</td></tr>
         </tbody>
       </table>
     </section>
 
     <section class="section" id="demarrer">
       <h2><span class="num">03</span>Compiler et démarrer</h2>
-      <p>Le dépôt utilise CMake, C++17, SFML 3, Dear ImGui/ImGui-SFML et les dépendances déjà configurées pour WinEngine. Configurez le dépôt comme d’habitude, puis construisez les cibles demandées :</p>
-      <pre><code>cmake -S . -B build
-cmake --build build --target WinTools
+      <p>Depuis la racine du dépôt Windows (<code>C:\Dev\WinEngine</code>) :</p>
+      <pre><code>cmake --build build --target WinTools
 cmake --build build --target WinToolsAssetTests
 ctest --test-dir build --output-on-failure</code></pre>
-      <p>L’exécutable est produit directement sous <code>WinTools/WinTools.exe</code>, en dehors de <code>build/</code>. Ouvrez-le sans argument pour afficher l’accueil, ou donnez une image en argument :</p>
-      <pre><code>WinTools\WinTools.exe
-WinTools\WinTools.exe "C:\Art\hero-sheet.png"</code></pre>
-      <div class="callout teal">Le target <code>WinTools</code> est un exécutable séparé. Il lie WinEngine pour réutiliser ses types et ses bibliothèques; il n’ajoute pas d’interface d’édition dans le runtime du jeu.</div>
+      <p>L’exécutable est généré sous <code>WinTools/WinTools.exe</code>. Ouvrez-le sans argument pour démarrer sur l’Accueil, ou passez un clip <code>.anim.json</code> en argument.</p>
+      <div class="callout teal">Les modifications dans <code>WinTools/</code> n’exigent pas de recompiler <code>libWinEngine.a</code>.</div>
     </section>
 
-    <section class="section" id="workflow">
-      <h2><span class="num">04</span>Flux de travail : ouvrir, découper, exporter</h2>
+    <section class="section" id="navigation">
+      <h2><span class="num">04</span>Onglets persistants et grille unifiée</h2>
+      <p>Sous la barre de menus, une <b>barre d’onglets fermables</b> maintient tous les ateliers ouverts en mémoire. Ouvrir <i>Niveau Tiled</i> depuis <i>Animation</i> n’écrase plus votre travail : un nouvel onglet apparaît à droite, avec un <code>*</code> si l’atelier contient des modifications non sauvegardées et un bouton <code>×</code> pour le fermer.</p>
+      <ul>
+        <li><b>Accueil</b> reste toujours présent et accessible via <kbd>Esc</kbd> (si le Test Live Fighter est actif, <kbd>Esc</kbd> quitte d’abord le mode Live).</li>
+        <li>Tous les viewports utilisent <code>drawAdaptiveViewportGrid()</code> et <code>drawViewportOriginLabels()</code> : fond sombre unifié (<code>#151B24</code>), grille mineure/majeure (toutes les 5 lignes) dont le pas double automatiquement au dézoom, axe X rouge, axe Y bleu et repère <code>0,0</code> jaune.</li>
+        <li>Navigation commune : clic molette ou <kbd>Espace</kbd> + glisser pour déplacer la vue, molette pour zoomer autour du pointeur.</li>
+      </ul>
+    </section>
+
+    <section class="section" id="animation">
+      <h2><span class="num">05</span>Atelier Animation &amp; Add frame</h2>
+      <p>L’atelier Animation est découpé en 3 onglets dans le panneau gauche : <b>Image &amp; Frames</b>, <b>Cutter</b> et <b>Palettes</b>.</p>
       <ol>
-        <li>Depuis l’accueil, choisissez <b>Create new project</b> pour démarrer un projet vide, ou ouvrez un projet, une image, un document animation, ou un groupe d’images ordonné. <b>Clear recent files</b> efface l’historique persistant sans supprimer les fichiers source.</li>
-        <li>Le panneau <b>Animation</b> reste visible séparément de l’onglet <b>Cutter</b>; il liste les clips nommés et chacun conserve ses propres frames. Dans <b>Cutter</b>, les lignes et colonnes demandées sont appliquées même si les anciennes dimensions de cellule étaient trop grandes; l’aperçu indique le nombre de frames détectées.</li>
-        <li>Appuyez sur <b>Cut frames</b>. La timeline reçoit les rectangles, avec une durée par défaut modifiable.</li>
-        <li>Sélectionnez une frame, ajustez nom/durée/pivot et éditez ses formes depuis le panneau de propriétés. La géométrie utilise directement <code>win::physic::CollisionShapeData</code> et ses types Box, Circle, Capsule, Polygon, Line et Point; déplacer ou redimensionner une forme met à jour les dimensions runtime sauvegardées.</li>
-        <li><b>Export frames</b> ouvre <i>Enregistrer sous</i>. Le nom choisi devient le préfixe des PNG réels, par exemple <code>walk.png → walk_000.png, walk_001.png</code>.</li>
-        <li><b>Save project as…</b> enregistre plusieurs clips nommés et les palettes choisies dans un projet <code>.wtproject.json</code>. <b>Save animation as…</b> reste disponible pour un document de clip seul.</li>
+        <li><b>Nouveau (vide)</b> crée un clip vierge sans preset et sans spritesheet. Un bouton secondaire <i>Exemple Idle</i> reste disponible sur l’Accueil et dans <i>Fichier</i>.</li>
+        <li><b>Charger spritesheet…</b> ouvre une image PNG, BMP, JPG, JPEG, TGA, GIF, PSD, HDR ou PIC, extrait automatiquement sa palette et prépare le Cutter.</li>
+        <li><b>+ Ajouter frame(s) depuis PC…</b> (sélection multiple Windows) packe vos images existantes à la suite dans une spritesheet interne et crée une frame par image avec pivot bas-centre <code>{0.5, 1.0}</code>.</li>
+        <li><b>Séquence -&gt; PNG</b> crée un clip complet à partir d’images choisies et enregistre la spritesheet packée à l’emplacement sélectionné.</li>
       </ol>
-      <table>
-        <thead><tr><th>Commande</th><th>Résultat</th><th>Annulation</th></tr></thead>
-        <tbody>
-          <tr><td>Open sprite sheet</td><td>Charge la source dans preview et cutter; ajoute le fichier aux récents.</td><td>Ferme la boîte, l’état courant est conservé.</td></tr>
-          <tr><td>Export frames</td><td>Écrit une image PNG par rectangle, sous le dossier et le préfixe choisis.</td><td>Ferme la boîte sans créer de sortie.</td></tr>
-          <tr><td>Save animation As</td><td>Écrit le document versionné dans le chemin choisi.</td><td>Ne modifie pas le chemin courant.</td></tr>
-          <tr><td>Save palette As</td><td>Écrit les remplacements et leurs couleurs sources si présentes.</td><td>Ne modifie pas le fichier palette courant.</td></tr>
-        </tbody>
-      </table>
-      <p>Les éléments récemment ouverts sont conservés localement dans le profil Windows, sous <code>%LOCALAPPDATA%\WinEngine\WinTools\recent.json</code>. Le fichier ne contient que des chemins et préférences UI.</p>
-    </section>
-
-    <section class="section" id="preview">
-      <h2><span class="num">05</span>Aperçu animé et timeline</h2>
-      <p>Le panneau <b>Animation</b> liste les clips nommés d’un projet et propose une lecture par clip, la création d’un clip et l’option <b>Onion skin</b>. Chaque clip garde sa timeline, ses frames et ses tags. Le grand canvas affiche la frame sélectionnée et la timeline sa durée. <b>Play/Pause</b>, <b>Previous</b>, <b>Next</b> et <kbd>Espace</kbd> font défiler les frames. Les pivots de chaque frame sont alignés sur la même origine et ligne de sol afin que les clips restent au même emplacement. Les tags sont des labels copiés dans <code>win::Animation::tags</code>, pas des événements de gameplay.</p>
       <div class="grid2">
-        <div class="card"><h3>À surveiller</h3><ul><li>Une durée nulle est ramenée à une valeur positive pour la lecture.</li><li>La sélection manuelle arrête la lecture et remet le temps écoulé à zéro.</li><li>Chaque clic de frame actualise le panneau propriétés.</li></ul></div>
-        <div class="card"><h3>Coordonnées et navigation</h3><p>Le rectangle de frame est exprimé en pixels de la spritesheet. Les boxes sont en coordonnées locales à la frame, ce qui les garde alignées quand la découpe change de position.</p><p>La molette zoome autour du pointeur; le bouton central ou droit déplace librement le canvas. <b>Reset view</b> revient au cadrage adapté. La géométrie du document reste en pixels d’origine.</p></div>
+        <div class="card"><h3>Lecture et historique</h3><ul><li>Scrub direct, <b>Previous</b>, <b>Next</b>, <b>Play/Pause</b> et <b>Stop</b>.</li><li>Presets FPS ou <b>Custom FPS</b> (1 à 240).</li><li><b>Undo / Redo</b> via boutons ou <kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd> / <kbd>Ctrl+Shift+Z</kbd>.</li></ul></div>
+        <div class="card"><h3>Enregistrement</h3><p>Si le clip provient de <i>Add frame</i> sans chemin PNG explicite, <b>Enregistrer sous</b> écrit automatiquement la spritesheet packée à côté du JSON (<code>&lt;nom&gt;_sheet.png</code>).</p></div>
       </div>
     </section>
 
     <section class="section" id="cutter">
-      <h2><span class="num">06</span>Cutter : modes et paramètres</h2>
-      <p>WinTools réutilise <code>SpriteSheetCutter</code>, il ne recrée pas les algorithmes de détection. La largeur, hauteur, lignes, colonnes, marge et padding possèdent des boutons +/−, en plus de leur champ numérique; les valeurs restent dans les bornes utiles de l’image. Avec <b>Show live cut preview</b>, les rectangles détectés sont dessinés sur la spritesheet dès qu’un paramètre change, sans remplacer les frames de l’animation. Cliquez <b>Cut spritesheet</b> pour appliquer le résultat à la timeline.</p>
+      <h2><span class="num">06</span>Spritesheet Cutter natif (5 modes)</h2>
+      <p>L’onglet <b>Cutter</b> pilote directement <code>win::SpriteSheetCutter</code>. Activez <b>Afficher aperçu Cutter sur la spritesheet</b> pour voir les rectangles verts en direct sur la feuille avant d’appliquer (en remplacement ou à la suite avec <i>Undo</i>).</p>
       <table>
         <thead><tr><th>Mode</th><th>Usage courant</th><th>Contrôles importants</th></tr></thead>
         <tbody>
-          <tr><td>Grid</td><td>Cases régulières, poses d’un atlas</td><td>Largeur, hauteur, lignes, colonnes, margin, padding</td></tr>
-          <tr><td>RowByRow</td><td>Parcours ligne après ligne</td><td>Hauteur de frame, marges, détection alpha</td></tr>
-          <tr><td>ColumnByColumn</td><td>Parcours colonne après colonne</td><td>Largeur, détection alpha, marges</td></tr>
-          <tr><td>Free</td><td>Contenu réparti sans grille fixe</td><td>Offsets, alpha/couleur de séparation</td></tr>
-          <tr><td>ConnectedComponents</td><td>Sprites opaques séparés par transparence</td><td>Seuil alpha, taille minimale, tri</td></tr>
+          <tr><td>Grid</td><td>Cases régulières, poses d’un atlas</td><td>Largeur, hauteur, cols, rows, margin, padding, offsets</td></tr>
+          <tr><td>RowByRow</td><td>Parcours ligne après ligne</td><td>Hauteur de frame, marges, offsets</td></tr>
+          <tr><td>ColumnByColumn</td><td>Parcours colonne après colonne</td><td>Largeur de frame, marges, offsets</td></tr>
+          <tr><td>Free</td><td>Contenu réparti sans grille fixe</td><td>Détection alpha / couleur, tolérance, taille min</td></tr>
+          <tr><td>ConnectedComponents</td><td>Sprites séparés par transparence</td><td>Seuil alpha, couleur de fond, taille min, tri</td></tr>
         </tbody>
       </table>
-      <div class="callout"><b>Conseil.</b> Commencez par Grid quand les cellules sont régulières. Pour des dessins isolés sur fond transparent, essayez ConnectedComponents. Si aucune frame n’est trouvée, inspectez le mode, la taille minimale et le seuil alpha.</div>
-    </section>
-
-    <section class="section" id="boxes">
-      <h2><span class="num">07</span>Boxes, sélection, poignées et grille</h2>
-      <p>Les rectangles sauvegardés sont des <code>FrameShape</code> associés à une frame. Les sémantiques sont extensibles : <span class="tag">hitbox</span><span class="tag">hurtbox</span><span class="tag">pushbox</span><span class="tag">platform_collision</span><span class="tag">interactive_zone</span> et <span class="tag">custom</span>.</p>
-      <div class="diagram">
-        <svg viewBox="0 0 860 255" role="img" aria-label="Poignées d’une box et grille de snap">
-          <rect x="20" y="15" width="820" height="220" rx="12" fill="#f7f9fc" stroke="#cad6e3"/>
-          <g stroke="#dbe4ee" stroke-width="1">
-            <path d="M60 25V225 M100 25V225 M140 25V225 M180 25V225 M220 25V225 M260 25V225 M300 25V225 M340 25V225 M380 25V225 M420 25V225 M460 25V225 M500 25V225 M540 25V225 M580 25V225 M620 25V225 M660 25V225 M700 25V225 M740 25V225 M780 25V225"/>
-            <path d="M35 55H825 M35 95H825 M35 135H825 M35 175H825 M35 215H825"/>
-          </g>
-          <rect x="220" y="55" width="360" height="120" rx="2" fill="#e74d5a" fill-opacity=".14" stroke="#c93447" stroke-width="4"/>
-          <g fill="#fff" stroke="#c93447" stroke-width="3">
-            <rect x="213" y="48" width="14" height="14"/><rect x="393" y="48" width="14" height="14"/><rect x="573" y="48" width="14" height="14"/>
-            <rect x="573" y="108" width="14" height="14"/><rect x="573" y="168" width="14" height="14"/><rect x="393" y="168" width="14" height="14"/>
-            <rect x="213" y="168" width="14" height="14"/><rect x="213" y="108" width="14" height="14"/>
-          </g>
-          <text x="260" y="117" fill="#84333a" font-size="18" font-weight="700">hurtbox · frame-local</text>
-          <text x="625" y="92" fill="#42576c" font-size="15">Déplacement</text>
-          <text x="625" y="117" fill="#42576c" font-size="15">par le centre</text>
-          <text x="625" y="156" fill="#42576c" font-size="15">Redimensionnement</text>
-          <text x="625" y="181" fill="#42576c" font-size="15">par les 8 poignées</text>
-        </svg>
-      </div>
-      <ol><li>Ajoutez une shape dans les propriétés et choisissez sa sémantique.</li><li>Cliquez dans le rectangle pour le sélectionner et le déplacer; sélectionnez un bord ou une poignée pour changer largeur/hauteur.</li><li>Activez <b>Snap</b>, puis choisissez la taille de grille en pixels. La grille peut être affichée/masquée séparément.</li></ol>
-      <p>Le snap est appliqué aux coordonnées de l’asset, pas aux pixels écran. Les rectangles sont bornés aux dimensions de la frame et conservent une taille minimale non nulle.</p>
-    </section>
-
-    <section class="section" id="backgrounds">
-      <h2><span class="num">08</span>Fonds de preview et icônes personnalisées</h2>
-      <h3>Fonds</h3>
-      <p>Le panneau <b>Background</b> permet un fond uni, une grille de preview réglable, ou une image choisie au moyen d’un dialogue Windows. Il s’agit d’un fond de travail visuel; l’export PNG de frames ne fusionne pas le fond de preview dans les sprites.</p>
-      <h3>Settings et axes de référence</h3>
-      <p>Le panneau <b>Settings</b> contrôle les axes X/Y, leur couleur, la position horizontale de l’origine et la ligne de sol. La position de l’origine sert d’ancrage aux pivots des frames; les clips gardent ainsi la même référence pendant la lecture.</p>
-      <h3>Icônes UI</h3>
-      <p>Le panneau <b>Icons</b> associe des PNG locaux aux commandes Open, Cut, Export et Save. Les chemins sont enregistrés dans les préférences utilisateur; une icône absente est simplement omise, sans casser la commande correspondante.</p>
-      <div class="callout teal">Le point d’extension actuel est interne à l’exécutable : une liste de panneaux et des callbacks. Un chargement de code tiers n’est pas activé et aucun contrat de compatibilité n’est promis.</div>
+      <p>Les boutons <b>Importer JSON Cutter…</b> et <b>Exporter JSON…</b> permettent de réutiliser vos configurations de découpe entre projets.</p>
     </section>
 
     <section class="section" id="palette">
-      <h2><span class="num">09</span>Palettes : édition et consommation C++</h2>
-      <p>L’ouverture d’une image extrait et affiche automatiquement jusqu’à 256 vraies couleurs distinctes. Les palettes ont un nom; ajoutez-en plusieurs au projet, sélectionnez-les dans la liste, échangez deux entrées ou réinitialisez le palette swap vers les couleurs par défaut de l’image.</p>
-      <p>Une <code>sf::Texture</code> est une ressource GPU, pas une image de pixels modifiable directement. Pour l’aperçu CPU, WinTools copie la texture en <code>sf::Image</code> seulement quand l’image ou la palette change, remappe les pixels puis téléverse une texture de preview mise en cache. Le jeu peut à la place utiliser le shader GLSL fourni sans copie CPU.</p>
-      <p>Le format <code>wintools.palette</code> reste versionné. Le champ optionnel <code>sourceColors</code> permet une correspondance couleur RGB/RGBA directe. S’il est absent, le mode indexé historique interprète le canal rouge comme l’indice de palette, ce qui convient aux textures grayscale/index.</p>
+      <h2><span class="num">07</span>Palettes automatiques (.wtpal.json)</h2>
+      <p>Dès qu’une image est chargée (ou qu’une frame est ajoutée via <i>Add frame</i>), WinTools extrait automatiquement jusqu’à <b>256 couleurs RGBA uniques</b> et les affiche dans l’onglet <b>Palettes</b>.</p>
+      <ul>
+        <li><b>+ Nouvelle palette</b> duplique la palette active sous un nouveau nom.</li>
+        <li>Cliquez sur une pastille pour éditer sa couleur RGBA, ou cliquez sur <b>Échanger avec…</b> puis une seconde pastille pour permuter deux entrées.</li>
+        <li><b>Aperçu live</b> applique un remapping CPU mis en cache sur la texture d’aperçu sans jamais modifier le fichier PNG source sur disque.</li>
+        <li><b>Charger .wtpal.json…</b> et <b>Sauvegarder…</b> partagent les palettes directement avec le jeu.</li>
+      </ul>
       <pre><code>win::tools::PaletteAsset palette;
 std::string error;
 if (!palette.load("assets/palettes/night.wtpal.json", &amp;error))
     throw std::runtime_error(error);
 
-// Remplacement CPU : les sourceColors exactes peuvent être remappées,
-// sinon le canal rouge sert d’index de palette.
-sf::Image image;
-if (!image.loadFromFile("assets/characters/hero.png"))
-    throw std::runtime_error("image introuvable");
-if (!palette.applyToImage(image, &amp;error))
-    throw std::runtime_error(error);
-if (!image.saveToFile("build/hero-remapped.png"))
-    throw std::runtime_error("échec de sauvegarde");</code></pre>
-      <pre><code>// Variante shader SFML / GLSL, sans backend Direct3D/HLSL.
+// Variante shader SFML / GLSL
 sf::Shader shader;
 if (!palette.configureShader(shader, &amp;error))
     throw std::runtime_error(error);
-sf::Sprite sprite(texture);
 sf::RenderStates states;
 states.shader = &amp;shader;
 window.draw(sprite, states);</code></pre>
-      <div class="callout warn"><b>Transparence et correspondance exacte.</b> Le chemin sourceColors cherche les couleurs RGBA source exactes; gardez un filtrage pixelisé/nearest pour des sprites à bords nets. Le chemin indexé reste recommandé pour des textures explicitement préparées avec des valeurs d’indice.</div>
     </section>
 
-    <section class="section" id="modules">
-      <h2><span class="num">10</span>Ajouter un panneau à l’application</h2>
-      <p>Les panneaux actuels sont enregistrés dans une table interne de callbacks. Le principe permet d’ajouter une section d’éditeur sans mélanger sa logique au render principal; ce mécanisme n’est pas un loader de plugins et reste compilé avec l’application.</p>
-      <pre><code>struct ToolPanel {
-    std::string name;
-    std::function&lt;void(sf::RenderWindow&amp;)&gt; render;
-};
+    <section class="section" id="boxes">
+      <h2><span class="num">08</span>Boxes, pivots et snap</h2>
+      <p>Chaque frame du clip peut contenir des boîtes relatives au pivot : <span class="tag">Hurt</span><span class="tag">Hit</span><span class="tag">Collision</span>. Dans le viewport Animation :</p>
+      <ol><li>Glissez directement le sprite pour déplacer le pivot (aimanté si <b>Snap to grid</b> est actif).</li><li>Glissez l’intérieur d’une boîte pour la déplacer, ou une de ses 4 poignées de coin pour la redimensionner.</li><li>Toutes les modifications s’intègrent dans la pile <b>Undo / Redo</b>.</li></ol>
+    </section>
 
-void registerToolPanels() {
-    m_toolPanels = {{
-        {"Assets", [this](sf::RenderWindow&amp; window) {
-            renderAssetPanel(window);
-        }},
-        {"Cutter", [this](sf::RenderWindow&amp; window) {
-            renderCutterPanel(window);
-        }},
-        {"Palette", [this](sf::RenderWindow&amp; window) {
-            renderPalettePanel(window);
-        }},
-        {"Background", [this](sf::RenderWindow&amp; window) {
-            renderBackgroundPanel(window);
-        }},
-        {"Icons", [this](sf::RenderWindow&amp; window) {
-            renderIconPanel(window);
-        }}
-    }};
-}</code></pre>
-      <p>Pour ajouter un panneau :</p>
-      <ol><li>Placez les contrôles et leur logique dans une méthode dédiée, avec des identifiants ImGui stables.</li><li>Ajoutez son descripteur à l’enregistrement des modules; gardez les données éditées dans un modèle, pas dans des variables temporaires de rendu.</li><li>Validez les entrées avant écriture et exposez les erreurs dans la barre d’état.</li><li>Ajoutez des tests au format/runtime si vous changez une donnée persistée; testez l’interaction UI séparément.</li></ol>
-      <p>Les contrôles qui changent des options du cutter doivent appeler <code>m_cutter.setConfig(config)</code> avant <code>cut()</code>. Sans cette propagation, la fenêtre peut sembler réglable alors que l’algorithme emploie encore ses valeurs précédentes.</p>
+    <section class="section" id="ateliers">
+      <h2><span class="num">09</span>Entité, FightingCharacter &amp; Niveau Tiled</h2>
+      <div class="grid3">
+        <div class="tile"><b>Entité (.wtentity.json)</b>Assemble un clip d’animation, un <code>FightingCharacter</code> optionnel, des sons, des VFX et des propriétés libres.</div>
+        <div class="tile"><b>FightingCharacter</b>Démarre vierge (0 coup, stats neutres) avec bouton optionnel <i>+ Pack exemple</i>. Édition frame data/hitboxes et <b>Test Live 60 Hz</b>.</div>
+        <div class="tile"><b>Niveau Tiled (.tmx)</b>Centré sur <code>(0, 0)</code> à l’ouverture avec boutons <b>Centrer (0,0)</b>, <b>Recadrer la carte</b> et <b>Recharger depuis Tiled</b>.</div>
+      </div>
+    </section>
+
+    <section class="section" id="connecteurs">
+      <h2><span class="num">10</span>Connecteurs Audio &amp; Particules</h2>
+      <p><b>Banque Audio</b> (<code>.audiobank.json</code>) référence vos fichiers <code>.wav</code>, <code>.ogg</code>, <code>.flac</code> et <code>.mp3</code> avec catégories, volume, pitch, pan, boucles et écoute via <code>win::AudioManager</code>. L’atelier <b>Particules / VFX</b> pilote les émetteurs natifs <code>win::Effects::ParticleSystem</code> sur la même grille adaptative.</p>
     </section>
 
     <section class="section" id="cpp">
@@ -487,7 +427,7 @@ if (!loadSheet(*selectedPath)) {
     </section>
 
     <div class="footer">
-      WinTools · Guide développeur français · Ce guide décrit les comportements et le code de la version du workspace au 26 décembre 2026. Les exemples doivent être recompilés avec les versions de dépendances configurées dans le dépôt.
+      WinTools · Guide développeur français · Mis à jour le 28 décembre 2026 pour refléter la navigation par onglets persistants, la grille unifiée centrée sur (0,0), « Nouveau » vierge, <i>Add frame</i>, <code>SpriteSheetCutter</code> natif et les palettes automatiques <code>.wtpal.json</code>.
     </div>
   </main>
 </div>

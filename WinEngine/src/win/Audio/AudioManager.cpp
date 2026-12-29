@@ -20,6 +20,100 @@ namespace fs = std::filesystem;
 namespace win {
 
 // ==============================================================
+// FLUX PCM : source de donnees miniaudio alimentee par une file
+// ==============================================================
+struct AudioStream::Impl {
+    struct Source {
+        ma_data_source_base base;   // doit rester en premier
+        Impl* self = nullptr;
+    } source;
+    ma_sound sound{};
+    bool attached = false;
+    SoundCategory category = SoundCategory::SFX;
+    uint32_t rate = 48000, channels = 2;
+    float volume = 1.f, categoryVolume = 1.f;
+    mutable std::mutex mutex;
+    std::deque<int16_t> queue;
+    uint64_t playedFrames = 0;
+    bool suspended = false;   // pauseAll
+    bool silenced = false;    // stopAll / stopCategory : on consomme sans son
+
+    static ma_result read(ma_data_source* ds, void* out, ma_uint64 frames, ma_uint64* framesRead) {
+        Impl* s = reinterpret_cast<Source*>(ds)->self;
+        auto* dst = static_cast<int16_t*>(out);
+        const size_t wanted = static_cast<size_t>(frames) * s->channels;
+        size_t n = 0;
+        {
+            std::lock_guard<std::mutex> lock(s->mutex);
+            if (!s->suspended) {
+                n = std::min(wanted, s->queue.size());
+                n -= n % s->channels;
+                for (size_t i = 0; i < n; ++i) dst[i] = s->silenced ? int16_t(0) : s->queue[i];
+                s->queue.erase(s->queue.begin(), s->queue.begin() + static_cast<std::ptrdiff_t>(n));
+                s->playedFrames += n / s->channels;
+            }
+        }
+        std::fill(dst + n, dst + wanted, int16_t(0));   // silence : le flux ne se termine jamais
+        if (framesRead) *framesRead = frames;
+        return MA_SUCCESS;
+    }
+    static ma_result seek(ma_data_source*, ma_uint64) { return MA_NOT_IMPLEMENTED; }
+    static ma_result format(ma_data_source* ds, ma_format* fmt, ma_uint32* ch, ma_uint32* rate,
+                            ma_channel* map, size_t mapCap) {
+        Impl* s = reinterpret_cast<Source*>(ds)->self;
+        if (fmt) *fmt = ma_format_s16;
+        if (ch) *ch = s->channels;
+        if (rate) *rate = s->rate;
+        if (map) ma_channel_map_init_standard(ma_standard_channel_map_default, map, mapCap, s->channels);
+        return MA_SUCCESS;
+    }
+    void applyVolume() { if (attached) ma_sound_set_volume(&sound, volume * categoryVolume); }
+    void detach() {
+        if (!attached) return;
+        ma_sound_uninit(&sound);
+        ma_data_source_uninit(&source.base);
+        attached = false;
+    }
+};
+
+AudioStream::AudioStream() : m_impl(std::make_unique<Impl>()) {}
+AudioStream::~AudioStream() { m_impl->detach(); }
+
+void AudioStream::push(const int16_t* samples, size_t valueCount) {
+    std::lock_guard<std::mutex> lock(m_impl->mutex);
+    m_impl->queue.insert(m_impl->queue.end(), samples, samples + valueCount);
+}
+void AudioStream::play() {
+    if (!m_impl->attached) return;
+    { std::lock_guard<std::mutex> lock(m_impl->mutex); m_impl->silenced = false; }
+    ma_sound_start(&m_impl->sound);
+}
+void AudioStream::pause() { if (m_impl->attached) ma_sound_stop(&m_impl->sound); }
+void AudioStream::clear() {
+    std::lock_guard<std::mutex> lock(m_impl->mutex);
+    m_impl->queue.clear();
+    m_impl->playedFrames = 0;
+}
+void AudioStream::setVolume(float volume) {
+    m_impl->volume = std::clamp(volume, 0.f, 1.f);
+    m_impl->applyVolume();
+}
+double AudioStream::playedSeconds() const {
+    std::lock_guard<std::mutex> lock(m_impl->mutex);
+    return static_cast<double>(m_impl->playedFrames) / m_impl->rate;
+}
+double AudioStream::queuedSeconds() const {
+    std::lock_guard<std::mutex> lock(m_impl->mutex);
+    return static_cast<double>(m_impl->queue.size() / m_impl->channels) / m_impl->rate;
+}
+bool AudioStream::isSuspended() const {
+    std::lock_guard<std::mutex> lock(m_impl->mutex);
+    return m_impl->suspended;
+}
+bool AudioStream::isValid() const { return m_impl->attached; }
+SoundCategory AudioStream::category() const { return m_impl->category; }
+
+// ==============================================================
 // NOEUDS DSP TEMPS REEL & VISUALISEUR MINIAUDIO
 // ==============================================================
 struct VisualizerTapNode {
@@ -489,6 +583,42 @@ struct OggResource {
 };
 } // namespace
 
+std::shared_ptr<AudioStream> AudioManager::createStream(uint32_t sampleRate, uint32_t channels,
+                                                        SoundCategory category) {
+    if (!m_initialized || !m_engine || sampleRate == 0 || channels == 0) return nullptr;
+    std::shared_ptr<AudioStream> stream(new AudioStream());
+    auto& s = *stream->m_impl;
+    s.rate = sampleRate;
+    s.channels = channels;
+    s.category = category;
+
+    static const ma_data_source_vtable vtable = {
+        &AudioStream::Impl::read, &AudioStream::Impl::seek, &AudioStream::Impl::format,
+        nullptr, nullptr, nullptr, 0};
+    ma_data_source_config config = ma_data_source_config_init();
+    config.vtable = &vtable;
+    s.source.self = &s;
+    if (ma_data_source_init(&config, &s.source.base) != MA_SUCCESS) return nullptr;
+    if (ma_sound_init_from_data_source(m_engine, &s.source.base, MA_SOUND_FLAG_NO_SPATIALIZATION,
+                                       nullptr, &s.sound) != MA_SUCCESS) {
+        ma_data_source_uninit(&s.source.base);
+        return nullptr;
+    }
+    s.attached = true;
+    if (m_visualizerNode)
+        ma_node_attach_output_bus(&s.sound, 0, &static_cast<VisualizerTapNode*>(m_visualizerNode)->base, 0);
+
+    std::lock_guard<std::mutex> lock(m_mutex);
+    s.categoryVolume = m_categoryVolumes[static_cast<int>(category)];
+    // le volume Master passe deja par le moteur
+    if (category == SoundCategory::Master) s.categoryVolume = 1.f;
+    s.applyVolume();
+    m_streams.erase(std::remove_if(m_streams.begin(), m_streams.end(),
+                    [](const std::weak_ptr<AudioStream>& w) { return w.expired(); }), m_streams.end());
+    m_streams.push_back(stream);
+    return stream;
+}
+
 void AudioManager::shutdown() {
     if (!m_initialized) return;
     m_initialized = false;
@@ -502,6 +632,10 @@ void AudioManager::shutdown() {
         }
         m_sounds.clear();
         m_soundsByCategory.clear();
+        // les flux encore detenus ailleurs deviennent inertes
+        for (auto& weak : m_streams)
+            if (auto stream = weak.lock()) stream->m_impl->detach();
+        m_streams.clear();
     }
 
     shutdownVisualizerNode();
@@ -1149,6 +1283,11 @@ void AudioManager::stop(const std::string& name) {
 
 void AudioManager::stopAll() {
     std::lock_guard<std::mutex> lock(m_mutex);
+    for (auto& weak : m_streams)
+        if (auto stream = weak.lock()) {
+            std::lock_guard<std::mutex> inner(stream->m_impl->mutex);
+            stream->m_impl->silenced = true;
+        }
     for (auto& [n, sd] : m_sounds)
         if (sd->sound) { ma_sound_stop(sd->sound); sd->isPaused = false; }
     m_currentMusic.clear();
@@ -1157,6 +1296,11 @@ void AudioManager::stopAll() {
 
 void AudioManager::stopCategory(SoundCategory category) {
     std::lock_guard<std::mutex> lock(m_mutex);
+    for (auto& weak : m_streams)
+        if (auto stream = weak.lock(); stream && stream->category() == category) {
+            std::lock_guard<std::mutex> inner(stream->m_impl->mutex);
+            stream->m_impl->silenced = true;
+        }
     auto it = m_soundsByCategory.find(category);
     if (it == m_soundsByCategory.end()) return;
     for (const auto& n : it->second) {
@@ -1184,6 +1328,11 @@ void AudioManager::resume(const std::string& name) {
 
 void AudioManager::pauseAll() {
     std::lock_guard<std::mutex> lock(m_mutex);
+    for (auto& weak : m_streams)
+        if (auto stream = weak.lock()) {
+            std::lock_guard<std::mutex> inner(stream->m_impl->mutex);
+            stream->m_impl->suspended = true;
+        }
     for (auto& [n, sd] : m_sounds) {
         if (sd->sound && ma_sound_is_playing(sd->sound)) {
             ma_sound_stop(sd->sound);
@@ -1194,6 +1343,11 @@ void AudioManager::pauseAll() {
 
 void AudioManager::resumeAll() {
     std::lock_guard<std::mutex> lock(m_mutex);
+    for (auto& weak : m_streams)
+        if (auto stream = weak.lock()) {
+            std::lock_guard<std::mutex> inner(stream->m_impl->mutex);
+            stream->m_impl->suspended = false;
+        }
     for (auto& [n, sd] : m_sounds) {
         if (sd->sound && sd->isPaused) {
             ma_sound_start(sd->sound);
@@ -1236,6 +1390,11 @@ void AudioManager::setVolume(const std::string& name, float volume) {
 void AudioManager::updateVolumeForCategory(SoundCategory category) {
     std::lock_guard<std::mutex> lock(m_mutex);
     float catVol = m_categoryVolumes[static_cast<int>(category)];
+    for (auto& weak : m_streams)
+        if (auto stream = weak.lock(); stream && stream->category() == category && category != SoundCategory::Master) {
+            stream->m_impl->categoryVolume = catVol;
+            stream->m_impl->applyVolume();
+        }
     auto it = m_soundsByCategory.find(category);
     if (it == m_soundsByCategory.end()) return;
     for (const auto& n : it->second) {
