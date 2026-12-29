@@ -1,107 +1,82 @@
 # WinTools
 
-`WinTools` is a standalone editor executable; it does not run as part of a game.
-It opens on a Home menu. Choose **Animation** for the existing animation
-workspace or **Entity / Level tools** for a separate engine-specific workspace;
-both return to Home with the **Home** button or `Escape`, and their editor state
-is retained while navigating. The Entity / Level workspace previews TMX maps,
-lets you select map objects and place WinEngine runtime entities, and saves
-those runtime objects through the existing `MapLoader` TMX serializer. Tiled
-remains the map and tile-layer authoring tool; WinTools does not edit tilemaps.
-Use **Create new project** or **File > Create new project** to start an empty
-project. Use **File > Open spritesheet** or the toolbar button to browse for a
-PNG, BMP, JPEG, TGA, GIF, PSD, HDR, or PIC image. Cut frames with the existing
-`SpriteSheetCutter`, edit frame timing/pivots and add per-frame physics shapes.
-Shapes store extensible semantic strings such as `hitbox`, `hurtbox`, `pushbox`,
-`platform_collision`, and `interactive_zone`, alongside the exact
-`win::physic::CollisionShapeData` geometry: Box, Circle, Capsule, Polygon, Line,
-or Point. Drag/resize edits update that physics shape data.
-The Animation panel manages multiple named clips in one `.wtproject.json`
-project. Use **Create animation from image files** to select an ordered group;
-WinTools asks where to save a packed PNG spritesheet and creates one frame per
-selected image. A single image remains usable directly as a one-cell sheet.
+`WinTools` est l'application de bureau dédiée d'intégration **WinEngine** (compilée séparément du jeu). Elle s'ouvre sur un **Accueil** orienté intention : vous choisissez directement ce que vous venez faire sans réinventer Tiled ni vos logiciels audio ou de dessin.
 
-Use **File > Create new entity** to create a `.wtentity.json` document. The
-Entity panel stores the entity name, a reference to an existing animation
-project, and an optional default clip. The project reference is saved relative
-to the entity document when possible; clips and frame data remain in the
-referenced project and are not duplicated. This editor document does not
-instantiate runtime entities or load referenced clips automatically.
+## Navigation et principes
 
-**File > Export cut frames as PNG** opens a Save dialog. Choose a folder and a
-filename prefix such as `walk.png`; WinTools writes actual cropped images named
-`walk_000.png`, `walk_001.png`, and so on. Exported rectangles reflect the
-current frame edits. Export refuses to overwrite any existing frame image.
+- **Onglets persistants fermables** : sous la barre de menus, chaque atelier s'ouvre dans un onglet qui garde son état en mémoire lorsque vous basculez vers un autre atelier. Chaque onglet possède un bouton de fermeture (`×`) et un astérisque (`*`) si des modifications ne sont pas enregistrées. **Accueil** reste toujours accessible (`Esc` quitte d'abord le Test Live, puis revient à l'accueil sans fermer vos onglets).
+- **« Nouveau » strictement vierge** : créer une nouvelle animation ou un nouveau combattant part d'un document vide (sans preset injecté). Les exemples (**Exemple Idle**, **+ Pack exemple**) ne sont chargés que sur clic explicite.
+- **Grille et axes unifiés (`X/Y`, `0,0`)** : tous les viewports (Animation, Entité, FightingCharacter Édition/Live, Particules / VFX, Niveau Tiled) partagent la même grille adaptative à double pas (`WinToolsViewportGrid.hpp`) et l'origine `(0, 0)` visible.
+- **Aucune réinvention** : Tiled reste votre éditeur de cartes `.tmx` et vos DAW/logiciels audio restent externes. WinTools connecte directement les formats et sous-systèmes natifs de WinEngine.
 
-Use **File > Save animation as** (or the toolbar) to choose where to save the
-separate versioned `wintools.animation` JSON document. It stores the spritesheet
-reference, cutter settings, frame rectangles/durations/pivots, and per-frame
-shapes; it is not a substitute for the exported PNG images. **File > Open
-animation document** restores that document and its referenced spritesheet.
-Animation documents are version 3 and support named, foldable frame shapes;
-version 1 and 2 documents still load, with unnamed shapes assigned display
-names. Documents may include comma-separated clip tags. Tags are labels copied into
-`win::Animation::tags`, not gameplay events. The Cutter panel previews detected
-rectangles as settings change; the canvas supports wheel zoom, middle-button
-pan, and Reset view. The Animation panel stays visible separately from the
-Cutter panel. The Home screen offers **Clear recent files**, which clears the
-stored history without deleting project assets. Newly cut frames and imported image sequences use a
-bottom-center pivot for a shared ground origin; existing document pivots are
-preserved.
-The `.wta.json`, `.wtproject.json`, and `.wtpal.json` files are animation,
-project, and palette data documents—not executable extension packages. WinTools
-does not currently load external plugins; its panels are compiled into the app.
-The cutter's own JSON import/export remains available in the Cutter panel.
-Palette files can be opened and saved under chosen paths from the Palette panel.
-The Palette panel extracts the opened image's real colors, keeps named palettes
-in the project, and can reset to that image-derived default. SFML textures are
-GPU resources and are not edited in place: palette preview copies the texture
-to an image only when the palette changes, applies the remap, and caches the
-result as a new texture for display.
+## Ateliers disponibles
 
-In the standalone **AnimEditor**, select a frame in the list, then drag the
-sprite in the preview to change its saved pivot; drag a box to move it or a
-corner handle to resize it. **Snap to grid** and **Snap step** control the
-preview grid and pixel snapping. The preview timing selector includes
-**Custom FPS** for a rate from 1 to 240 FPS. **Undo/Redo**, `Ctrl+Z`, `Ctrl+Y`,
-and `Ctrl+Shift+Z` restore frame, pivot, box, and preview-timing edits.
+### 1. Animation, Spritesheet Cutter & Palettes (`.anim.json`)
+Panneau gauche organisé en **3 onglets** :
+- **Image & Frames** :
+  - **Nouveau (vide)** pour repartir d'un clip vierge.
+  - **Charger spritesheet...** (PNG, BMP, JPG, JPEG, TGA, GIF, PSD, HDR, PIC).
+  - **+ Ajouter frame(s) depuis PC...** (*Add frame*, sélection multiple Windows) : empile vos images existantes dans une spritesheet packée avec pivot bas-centre `{0.5, 1.0}`.
+  - **Séquence -> PNG** : crée un clip à partir d'une suite d'images et sauvegarde la spritesheet packée choisie.
+  - Scrub, lecture (`Play`/`Pause`/`Stop`), presets FPS ou `Custom FPS` (1–240), `Snap to grid`, déplacement/redimensionnement direct du pivot et des boîtes (`Hurt`, `Hit`, `Collision`), `Undo`/`Redo` (`Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z`).
+- **Cutter** (`win::SpriteSheetCutter` natif) :
+  - Tous les 5 modes : `Grid`, `RowByRow`, `ColumnByColumn`, `Free`, `ConnectedComponents`.
+  - Réglages complets (taille frame, lignes/colonnes, margin, padding, offsets, seuil alpha, couleur de fond + tolérance, taille min, ignorer vides, tri).
+  - Aperçu temps réel en surimpression verte sur la spritesheet, application en **Remplacer** ou **Ajouter à la suite** (avec Undo), import/export JSON Cutter.
+- **Palettes** (`win::tools::PaletteAsset` `.wtpal.json`) :
+  - Extraction **automatique** jusqu'à 256 couleurs RGBA uniques dès le chargement d'une image ou l'ajout de frames.
+  - Création/duplication de palettes nommées, suppression, édition RGBA par entrée, échange de 2 couleurs, réinitialisation vers les couleurs sources.
+  - Aperçu live non destructif (remapping CPU mis en cache : le PNG source sur disque n'est jamais modifié).
+  - Chargement et sauvegarde `.wtpal.json`.
 
-An animation document can be converted to the runtime `Animation` type,
-including its named per-frame colliders, and registered with `AnimationSystem`:
+### 2. Entité (`.wtentity.json`)
+Assemble une entité réutilisable en liant :
+- un projet/clip d'animation (`.anim.json`),
+- un fichier `FightingCharacter` optionnel (avec ouverture directe dans l'onglet combattant),
+- des slots audio issus de la **Banque Audio**,
+- des slots VFX issus du **Connecteur Particules**,
+- des propriétés clé/valeur libres.
 
-```cpp
-win::tools::AnimationDocument document;
-std::string error;
-if (!document.load("assets/characters/hero.wta.json", &error))
-    throw std::runtime_error(error);
-win::Animation animation;
-if (!document.toRuntimeAnimation(animation, &error))
-    throw std::runtime_error(error);
-animationSystem.addAnimation(animation);
+### 3. FightingCharacter (`.fighter.json`) + Test Live 60 Hz
+- **Nouveau FightingCharacter (vide)** : stats neutres, 0 coup, 0 motion (bouton explicite **+ Pack exemple** pour charger un kit de départ de 3 coups).
+- Édition des coups, frame data, hitboxes/hurtboxes/pushboxes directement sur le viewport à grille adaptative, cancels, sons et VFX liés.
+- **Test Live** : lance une simulation temps réel branchée sur le sous-système `WinEngine Fighting` (`Esc` quitte le mode live).
+
+### 4. Niveau Tiled (`.tmx`)
+- Connecteur `MapLoader` en lecture/placement d'objets runtime (aucune édition de tuiles).
+- Vue centrée par défaut sur **`(0, 0)`**, boutons **Centrer (0,0)** et **Recadrer la carte**, case **Axes** et **Recharger depuis Tiled**.
+- Visibilité des calques Tiled, inspection des objets existants, placement d'entités `.wtentity.json` ou de combattants `.fighter.json`, sauvegarde dans la couche runtime du `.tmx`.
+
+### 5. Banque Audio (`AudioManager`) & Particules / VFX (`ParticleSystem`)
+- **Banque Audio** (`.audiobank.json`) : référencement de fichiers `.wav/.ogg/.flac/.mp3`, catégories (Music/SFX/Voice/UI/Ambient), volume, pitch, pan, boucles, effets moteur et écoute live via `win::AudioManager` (sans éditeur waveform/trim).
+- **Particules / VFX** : gestion des émetteurs natifs `win::Effects::ParticleSystem`, presets, aperçu sur grille unifiée et sauvegarde/chargement JSON/INI.
+
+## Compilation (Windows)
+
+Depuis la racine du dépôt (`C:\Dev\WinEngine`) :
+
+```powershell
+cmake --build build --target WinTools
 ```
 
-Per-frame named shapes are copied into `Animation::frameColliders`. An `Entity`
-can opt into `WorldPhysics` with `bindWorldPhysics`; this makes Box2D authoritative
-for that entity's movement and replaces its fixtures as the animation changes
-frames. `collision`, `platform_collision`, and `pushbox` shapes are solid; other
-semantics are sensors. A Point is represented by a 1-pixel sensor circle.
-Non-uniformly scaled circles and capsules use conservative radius scaling.
-Shape contact callbacks expose the collider name and semantic; they do not
-implement combat damage or other gameplay effects. Subscribe with
-`WorldPhysics::setContactListener` and `setTriggerContactListener`; the
-EntityManager's legacy pairwise collision callbacks are skipped for bound
-entities.
+Exécution des tests associés (optionnel) :
 
-The application still owns the physics world and its step. Keep `WorldPhysics`
-alive longer than its bound entities, update entities, step Box2D exactly once,
-then synchronize entity transforms:
+```powershell
+cmake --build build --target WinToolsAssetTests
+ctest --test-dir build --output-on-failure
+```
+
+Raccourcis clavier utiles :
+- `Esc` : quitte le Test Live (si actif), sinon revient à l'Accueil sans fermer vos onglets.
+- `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S` : ouvrir / enregistrer / enregistrer sous (dans l'atelier Animation).
+- `Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z` : annuler / rétablir (Animation).
+- Clic molette ou `Espace` + glisser : déplacer la vue ; molette : zoomer.
+
+## Intégration runtime C++
+
+### Animations et collisions (`WorldPhysics`)
 
 ```cpp
-win::Physics::WorldPhysics physics;
-physics.init();
-win::EntityManager entities;
-auto& hero = entities.createEntity("hero");
-
 win::tools::AnimationDocument document;
 std::string error;
 if (!document.load("assets/characters/hero.wta.json", &error))
@@ -111,30 +86,9 @@ if (!document.toRuntimeAnimation(animation, &error))
     throw std::runtime_error(error);
 hero.addAnimation(animation);
 hero.playAnimation(animation.name);
-
-win::Physics::BodyConfig body;
-body.type = win::Physics::Box2DBodyType::Dynamic;
-if (!hero.bindWorldPhysics(physics, body))
-    throw std::runtime_error("Could not bind entity to WorldPhysics");
-
-// Each game frame:
-entities.update(dt);
-physics.step(dt);
-entities.syncWorldPhysics();
 ```
 
-Load/assign the runtime animation texture through the application's existing
-asset path before rendering. Entities not bound to `WorldPhysics` continue to
-use the legacy Entity movement and collision behavior.
-
-Palette files use versioned `wintools.palette` JSON with 1-256 RGBA colors.
-Pixels are indexed by their red byte (0-255); use a grayscale/index texture with
-nearest-neighbor sampling. `PaletteAsset::applyToImage` remaps pixels on the CPU,
-while `PaletteAsset::configureShader` configures the matching SFML GLSL lookup
-shader for `sf::RenderStates`. Both routes use the same palette entries, and
-games can load palette files through `win::tools::PaletteAsset` without launching
-WinTools. SFML expands palette-indexed PNG pixels to RGB when loading, so
-preserving their original palette indices requires an index/grayscale texture.
+### Palettes (`.wtpal.json`) — CPU ou shader GLSL
 
 ```cpp
 win::tools::PaletteAsset palette;
@@ -151,32 +105,17 @@ states.shader = &shader;
 target.draw(sprite, states);
 ```
 
-For CPU baking, load the indexed texture into an `sf::Image`, call
-`palette.applyToImage(image, &error)`, then upload/save the resulting image.
+## Guide développeur
 
-## Developer guide
-
-The French guide covers the editor architecture, file workflows, cutter,
-timeline, boxes, backgrounds, palettes, C++ runtime APIs, and adding a panel:
-[HTML guide](docs/Guide_developpeur_WinTools.html) ·
-[PDF guide](docs/Guide_developpeur_WinTools.pdf).
+Documentation détaillée en français : [Guide HTML](docs/Guide_developpeur_WinTools.html).
 
 ## GGPO loopback harness
 
-The CLI harness starts two native GGPO P2P sessions on `127.0.0.1`, waits for
-both peers to synchronize, deliberately lets peer 1 run ahead, then checks
-rollback state loading, 120 simulated frames, and deterministic final-state
-convergence. It uses no external server or credentials.
-
-From the repository root, build and run it with:
+Le harnais CLI démarre deux sessions P2P GGPO locales sur `127.0.0.1`, vérifie la synchronisation, le rollback sur 120 frames simulées et la convergence déterministe :
 
 ```powershell
 cmake --build build --target GGPOHarness
 .\build\WinTools\GGPOHarness.exe
 ```
 
-The program prints each peer's connection/synchronization/running events and
-frame/save/load/rollback counters. The same output is saved to
-`logs\GGPOHarness.log`. To rerun it through CTest, use
-`ctest --test-dir build -R GGPOHarness -V`. An optional base UDP port may be
-passed to the executable if its automatically selected ports are occupied.
+La sortie est enregistrée dans `logs\GGPOHarness.log`.

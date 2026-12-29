@@ -2,6 +2,7 @@
 
 #include <win/Graphics/MapLoader.hpp>
 
+#include <cstddef>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -14,7 +15,8 @@ class TiledMapViewport {
 public:
     void configure(const sf::FloatRect& screenBounds, sf::Vector2f mapSize) noexcept {
         m_screenBounds = screenBounds;
-        m_mapCenter = {mapSize.x * 0.5f, mapSize.y * 0.5f};
+        m_mapSize = mapSize;
+        m_mapCenter = {0.f, 0.f};
         const float widthScale = mapSize.x > 0.f
             ? screenBounds.size.x / mapSize.x : 1.f;
         const float heightScale = mapSize.y > 0.f
@@ -82,6 +84,12 @@ public:
         m_zoom = 1.f;
     }
 
+    void fitToMap() noexcept {
+        m_zoom = 1.f;
+        const float scale = combinedScale();
+        m_pan = {-m_mapSize.x * 0.5f * scale, -m_mapSize.y * 0.5f * scale};
+    }
+
     sf::Vector2f getViewSize() const noexcept {
         const float scale = combinedScale();
         return {m_screenBounds.size.x / scale, m_screenBounds.size.y / scale};
@@ -99,7 +107,8 @@ public:
 
 private:
     sf::FloatRect m_screenBounds{{0.f, 0.f}, {1.f, 1.f}};
-    sf::Vector2f m_mapCenter{0.5f, 0.5f};
+    sf::Vector2f m_mapSize{1.f, 1.f};
+    sf::Vector2f m_mapCenter{0.f, 0.f};
     sf::Vector2f m_pan{};
     float m_fitScale = 1.f;
     float m_zoom = 1.f;
@@ -112,8 +121,14 @@ private:
 class TiledMapWorkspace {
 public:
     bool load(const std::filesystem::path& path, std::string* error = nullptr);
+    bool reload(std::string* error = nullptr);
     bool addEntity(const std::string& name, const std::string& entityType,
                    const sf::Vector2f& localPosition, std::string* error = nullptr);
+    bool addEntityWithAsset(const std::string& name, const std::string& entityType,
+                            const std::string& assetRef,
+                            const sf::Vector2f& localPosition,
+                            std::string* error = nullptr);
+    bool removeEntity(std::size_t index);
     bool save(std::string* error = nullptr) const;
 
     bool isLoaded() const { return !m_path.empty() && m_map.isLoaded(); }

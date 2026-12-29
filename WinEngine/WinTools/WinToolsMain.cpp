@@ -3,9 +3,14 @@
 #include "win/Tools/WinToolsAssets.hpp"
 #include "FrameExporter.hpp"
 #include "editors/AnimEditor.hpp"
+#include "editors/AudioConnector.hpp"
+#include "editors/EntityWorkspace.hpp"
+#include "editors/FightingCharacterWorkspace.hpp"
+#include "editors/ParticleConnector.hpp"
 #include "editors/WinToolsFileDialog.hpp"
 #include "editors/TiledMapWorkspace.hpp"
 #include "editors/WinToolsNavigation.hpp"
+#include "editors/WinToolsViewportGrid.hpp"
 
 #include <imgui-SFML.h>
 #include <imgui.h>
@@ -13,6 +18,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
 #include <cwchar>
 #include <cstdlib>
 #include <cstring>
@@ -105,6 +111,14 @@ constexpr wchar_t CutterFileFilters[] =
     L"JSON files (*.json)\0*.json\0All files (*.*)\0*.*\0\0";
 constexpr wchar_t PngFileFilters[] =
     L"PNG image (*.png)\0*.png\0\0";
+constexpr wchar_t CharacterFileFilters[] =
+    L"FightingCharacter JSON (*.fighter.json;*.json)\0*.fighter.json;*.json\0All files (*.*)\0*.*\0\0";
+constexpr wchar_t AudioFileFilters[] =
+    L"Audio files (*.wav;*.ogg;*.flac;*.mp3)\0*.wav;*.ogg;*.flac;*.mp3\0All files (*.*)\0*.*\0\0";
+constexpr wchar_t AudioBankFileFilters[] =
+    L"WinTools audio bank (*.audiobank.json;*.json)\0*.audiobank.json;*.json\0All files (*.*)\0*.*\0\0";
+constexpr wchar_t ParticleFileFilters[] =
+    L"Particle config (*.json;*.ini)\0*.json;*.ini\0All files (*.*)\0*.*\0\0";
 
 std::optional<std::filesystem::path> chooseFile(
     HWND owner,
@@ -3245,14 +3259,128 @@ public:
         : win::Scene(window.getScene(), window.getInput(), window.getDebug(), window),
           m_editor(editor),
           m_initialClip(std::move(initialClip)),
-          m_basePreset(std::move(basePreset)) {}
+          m_basePreset(std::move(basePreset)) {
+        m_audioManager.initialize();
+        m_audioConnector.bindAudioManager(&m_audioManager);
+        m_entityWorkspace.bindConnectors(&m_audioConnector, &m_particleConnector);
+        m_fighterWorkspace.bindConnectors(&m_audioConnector, &m_particleConnector, &m_audioManager);
+
+        m_audioConnector.setFilePicker(
+            [this](bool save, const char* kind,
+                   const std::filesystem::path& initialPath, std::string* error) {
+                const bool isBank = std::string(kind) == "audiobank";
+                const auto reqKind = isBank
+                    ? (save ? win::tools::WinToolsFileDialogKind::SaveAudioBankAs
+                            : win::tools::WinToolsFileDialogKind::OpenAudioBank)
+                    : win::tools::WinToolsFileDialogKind::OpenAudioFile;
+                return invokeNativeDialog(m_window.getRenderWindow(), {reqKind, initialPath}, error);
+            });
+
+        m_particleConnector.setFilePicker(
+            [this](bool save, const std::filesystem::path& initialPath, std::string* error) {
+                const auto reqKind = save
+                    ? win::tools::WinToolsFileDialogKind::SaveParticleFileAs
+                    : win::tools::WinToolsFileDialogKind::OpenParticleFile;
+                return invokeNativeDialog(m_window.getRenderWindow(), {reqKind, initialPath}, error);
+            });
+
+        m_entityWorkspace.setFilePicker(
+            [this](bool save, const char* kind,
+                   const std::filesystem::path& initialPath, std::string* error) {
+                const std::string k(kind);
+                auto reqKind = win::tools::WinToolsFileDialogKind::OpenEntity;
+                if (k == "entity") {
+                    reqKind = save ? win::tools::WinToolsFileDialogKind::SaveEntityAs
+                                   : win::tools::WinToolsFileDialogKind::OpenEntity;
+                } else if (k == "animation") {
+                    reqKind = win::tools::WinToolsFileDialogKind::OpenAnimation;
+                } else if (k == "character") {
+                    reqKind = win::tools::WinToolsFileDialogKind::OpenCharacter;
+                }
+                return invokeNativeDialog(m_window.getRenderWindow(), {reqKind, initialPath}, error);
+            });
+
+        m_entityWorkspace.setOnOpenCharacter([this](const std::filesystem::path& path) {
+            std::string err;
+            if (m_fighterWorkspace.loadFile(path, &err)) {
+                m_navigation.showFightingCharacter();
+            } else {
+                m_homeStatus = err;
+            }
+        });
+
+        m_fighterWorkspace.setFilePicker(
+            [this](bool save, const char* kind,
+                   const std::filesystem::path& initialPath, std::string* error) {
+                const std::string k(kind);
+                auto reqKind = win::tools::WinToolsFileDialogKind::OpenCharacter;
+                if (k == "character") {
+                    reqKind = save ? win::tools::WinToolsFileDialogKind::SaveCharacterAs
+                                   : win::tools::WinToolsFileDialogKind::OpenCharacter;
+                } else if (k == "animation") {
+                    reqKind = win::tools::WinToolsFileDialogKind::OpenAnimation;
+                }
+                return invokeNativeDialog(m_window.getRenderWindow(), {reqKind, initialPath}, error);
+            });
+
+        m_editor.setFilePickers(
+            [this](bool save, const char* kind,
+                   const std::filesystem::path& initialPath, std::string* error) {
+                const std::string k = kind ? kind : "";
+                auto reqKind = win::tools::WinToolsFileDialogKind::OpenImageFile;
+                if (k == "packed_sheet") {
+                    reqKind = win::tools::WinToolsFileDialogKind::SavePackedSheet;
+                } else if (k == "palette") {
+                    reqKind = save ? win::tools::WinToolsFileDialogKind::SavePaletteAs
+                                   : win::tools::WinToolsFileDialogKind::OpenPalette;
+                } else if (k == "cutter") {
+                    reqKind = save ? win::tools::WinToolsFileDialogKind::SaveCutterJson
+                                   : win::tools::WinToolsFileDialogKind::OpenCutterJson;
+                } else {
+                    reqKind = win::tools::WinToolsFileDialogKind::OpenImageFile;
+                }
+                return invokeNativeDialog(m_window.getRenderWindow(), {reqKind, initialPath}, error);
+            },
+            [this](std::string* error) -> std::vector<std::filesystem::path> {
+#ifdef _WIN32
+                std::string localError;
+                auto picked = chooseFiles(
+                    m_window.getRenderWindow().getNativeHandle(),
+                    L"Select frame image(s)",
+                    ImageFileFilters,
+                    localError);
+                if (error) *error = std::move(localError);
+                return picked ? std::move(*picked) : std::vector<std::filesystem::path>{};
+#else
+                if (error) *error = "Native multi-file dialogs are only available on Windows";
+                return {};
+#endif
+            });
+    }
 
     void onEnter() override {}
-    void onExit() override {}
+    void onExit() override {
+        m_fighterWorkspace.exitLiveTest();
+        m_audioConnector.stopAll();
+    }
 
     void update(float& dt) override {
-        if (m_navigation.current() == win::tools::WinToolsDestination::Animation) {
+        m_audioConnector.update();
+        switch (m_navigation.current()) {
+        case win::tools::WinToolsDestination::Animation:
             m_editor.update(dt);
+            break;
+        case win::tools::WinToolsDestination::Entity:
+            m_entityWorkspace.update(dt);
+            break;
+        case win::tools::WinToolsDestination::FightingCharacter:
+            m_fighterWorkspace.update(dt);
+            break;
+        case win::tools::WinToolsDestination::Particles:
+            m_particleConnector.update(dt);
+            break;
+        default:
+            break;
         }
     }
 
@@ -3260,61 +3388,113 @@ public:
         if (const auto* key = event.getIf<sf::Event::KeyPressed>()) {
             if (key->code == sf::Keyboard::Key::Escape &&
                 m_navigation.current() != win::tools::WinToolsDestination::Home) {
+                if (m_navigation.current() == win::tools::WinToolsDestination::FightingCharacter &&
+                    m_fighterWorkspace.isLiveTestActive()) {
+                    m_fighterWorkspace.exitLiveTest();
+                    return;
+                }
                 m_mapPanActive = false;
                 m_navigation.showHome();
                 return;
             }
             if (!ImGui::GetIO().WantCaptureKeyboard && key->control &&
-                key->code == sf::Keyboard::Key::O) {
+                key->code == sf::Keyboard::Key::O &&
+                m_navigation.current() == win::tools::WinToolsDestination::Animation) {
                 openAnimationDialog(m_window.getRenderWindow());
                 return;
             }
             if (!ImGui::GetIO().WantCaptureKeyboard && key->control &&
-                key->shift && key->code == sf::Keyboard::Key::S) {
+                key->shift && key->code == sf::Keyboard::Key::S &&
+                m_navigation.current() == win::tools::WinToolsDestination::Animation) {
                 saveAnimationAsDialog(m_window.getRenderWindow());
                 return;
             }
             if (!ImGui::GetIO().WantCaptureKeyboard && key->control &&
-                key->code == sf::Keyboard::Key::S && m_editor.requiresSaveAs()) {
+                key->code == sf::Keyboard::Key::S &&
+                m_navigation.current() == win::tools::WinToolsDestination::Animation &&
+                m_editor.requiresSaveAs()) {
                 saveAnimationAsDialog(m_window.getRenderWindow());
                 return;
             }
         }
 
-        if (m_navigation.current() == win::tools::WinToolsDestination::Animation) {
+        switch (m_navigation.current()) {
+        case win::tools::WinToolsDestination::Animation:
             m_editor.handleEvent(event);
-        } else if (m_navigation.current() ==
-                   win::tools::WinToolsDestination::EntityLevel) {
+            break;
+        case win::tools::WinToolsDestination::EntityLevel:
             handleEntityLevelEvent(event);
+            break;
+        case win::tools::WinToolsDestination::FightingCharacter:
+            m_fighterWorkspace.handleEvent(event, m_window.getRenderWindow());
+            break;
+        default:
+            break;
         }
     }
 
     void render(sf::RenderWindow& window) override {
+        applyStudioThemeOnce();
+        const float menuBarH = ImGui::GetFrameHeight();
         renderMainMenuBar(window);
+        const float tabBarH = renderTabBar(window, menuBarH);
+        const float topInset = menuBarH + tabBarH;
+        m_topInset = topInset;
+
+        m_editor.setTopInset(topInset);
+        m_entityWorkspace.setTopInset(topInset);
+        m_fighterWorkspace.setTopInset(topInset);
+        m_audioConnector.setTopInset(topInset);
+        m_particleConnector.setTopInset(topInset);
+
         switch (m_navigation.current()) {
         case win::tools::WinToolsDestination::Home:
-            renderHome(window);
+            renderHome(window, topInset);
             break;
         case win::tools::WinToolsDestination::Animation:
             m_editor.renderPreview(window);
             m_editor.renderUi();
             break;
+        case win::tools::WinToolsDestination::Entity:
+            m_entityWorkspace.renderPreview(window);
+            m_entityWorkspace.renderUi();
+            break;
+        case win::tools::WinToolsDestination::FightingCharacter:
+            m_fighterWorkspace.renderPreview(window);
+            m_fighterWorkspace.renderUi();
+            break;
+        case win::tools::WinToolsDestination::AudioBank:
+            m_audioConnector.renderUi();
+            break;
+        case win::tools::WinToolsDestination::Particles:
+            m_particleConnector.renderPreview(window);
+            m_particleConnector.renderUi();
+            break;
         case win::tools::WinToolsDestination::EntityLevel:
-            renderEntityLevel(window);
+            renderEntityLevel(window, topInset);
             break;
         }
     }
 
 private:
     win::tools::AnimEditor& m_editor;
+    win::AudioManager m_audioManager;
+    win::tools::AudioConnectorWorkspace m_audioConnector;
+    win::tools::ParticleConnectorWorkspace m_particleConnector;
+    win::tools::EntityWorkspace m_entityWorkspace;
+    win::tools::FightingCharacterWorkspace m_fighterWorkspace;
+
     std::filesystem::path m_initialClip;
     std::filesystem::path m_basePreset;
     bool m_initialClipAttempted = false;
+    bool m_themeApplied = false;
+
     win::tools::TiledMapWorkspace m_tiledMapWorkspace;
     win::tools::TiledMapViewport m_mapViewport;
     win::tools::WinToolsNavigation m_navigation;
     std::array<char, 256> m_entityName{};
     std::array<char, 256> m_entityType{};
+    std::array<char, 512> m_entityAssetRef{};
     sf::Vector2f m_placementPosition{};
     std::size_t m_selectedMapObject = 0;
     bool m_showMapAxes = true;
@@ -3323,16 +3503,126 @@ private:
     sf::Vector2i m_lastPanPoint{};
     std::string m_levelStatus;
     std::string m_homeStatus;
+    float m_topInset = 48.f;
+    win::tools::WinToolsDestination m_lastTabSelection = win::tools::WinToolsDestination::Home;
 
-    void enterAnimation() {
-        m_navigation.showAnimation();
-        if (!m_initialClipAttempted && !m_initialClip.empty()) {
-            m_initialClipAttempted = true;
-            std::string error;
-            if (!m_editor.loadFile(m_initialClip, &error)) {
-                std::cerr << "Could not open animation clip: " << error << '\n';
-            }
+    void applyStudioThemeOnce() {
+        if (m_themeApplied) return;
+        m_themeApplied = true;
+        ImGui::StyleColorsDark();
+        ImGuiStyle& style = ImGui::GetStyle();
+        style.WindowPadding = ImVec2(12.f, 10.f);
+        style.FramePadding = ImVec2(9.f, 5.f);
+        style.ItemSpacing = ImVec2(8.f, 6.f);
+        style.FrameRounding = 4.f;
+        style.ChildRounding = 6.f;
+        style.GrabRounding = 4.f;
+        style.TabRounding = 4.f;
+        ImVec4* c = style.Colors;
+        c[ImGuiCol_WindowBg] = ImVec4(0.075f, 0.090f, 0.118f, 1.f);
+        c[ImGuiCol_ChildBg] = ImVec4(0.094f, 0.114f, 0.149f, 1.f);
+        c[ImGuiCol_Border] = ImVec4(0.20f, 0.27f, 0.35f, 0.85f);
+        c[ImGuiCol_FrameBg] = ImVec4(0.13f, 0.17f, 0.23f, 1.f);
+        c[ImGuiCol_FrameBgHovered] = ImVec4(0.17f, 0.29f, 0.40f, 1.f);
+        c[ImGuiCol_Button] = ImVec4(0.13f, 0.23f, 0.32f, 1.f);
+        c[ImGuiCol_ButtonHovered] = ImVec4(0.15f, 0.41f, 0.56f, 1.f);
+        c[ImGuiCol_ButtonActive] = ImVec4(0.08f, 0.49f, 0.52f, 1.f);
+        c[ImGuiCol_Header] = ImVec4(0.11f, 0.29f, 0.42f, 1.f);
+        c[ImGuiCol_HeaderHovered] = ImVec4(0.14f, 0.38f, 0.52f, 1.f);
+        c[ImGuiCol_Tab] = ImVec4(0.10f, 0.16f, 0.23f, 1.f);
+        c[ImGuiCol_TabHovered] = ImVec4(0.15f, 0.38f, 0.50f, 1.f);
+        c[ImGuiCol_TabSelected] = ImVec4(0.11f, 0.33f, 0.43f, 1.f);
+    }
+
+    static std::optional<std::filesystem::path> invokeNativeDialog(
+        sf::RenderWindow& window,
+        const win::tools::WinToolsFileDialogRequest& dialogRequest,
+        std::string* dialogError) {
+#ifdef _WIN32
+        std::string localError;
+        std::optional<std::filesystem::path> path;
+        switch (dialogRequest.kind) {
+        case win::tools::WinToolsFileDialogKind::OpenAnimation:
+            path = chooseFile(window.getNativeHandle(), false, L"Open animation clip",
+                              AnimationClipFileFilters, L"json", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::SaveAnimationAs:
+            path = chooseFile(window.getNativeHandle(), true, L"Save animation clip",
+                              AnimationClipFileFilters, L"anim.json", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::OpenTiledMap:
+            path = chooseFile(window.getNativeHandle(), false, L"Open Tiled map",
+                              TiledMapFileFilters, L"tmx", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::OpenEntity:
+            path = chooseFile(window.getNativeHandle(), false, L"Open WinTools entity",
+                              EntityFileFilters, L"wtentity.json", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::SaveEntityAs:
+            path = chooseFile(window.getNativeHandle(), true, L"Save WinTools entity",
+                              EntityFileFilters, L"wtentity.json", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::OpenCharacter:
+            path = chooseFile(window.getNativeHandle(), false, L"Open FightingCharacter",
+                              CharacterFileFilters, L"json", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::SaveCharacterAs:
+            path = chooseFile(window.getNativeHandle(), true, L"Save FightingCharacter",
+                              CharacterFileFilters, L"fighter.json", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::OpenAudioFile:
+            path = chooseFile(window.getNativeHandle(), false, L"Select audio file",
+                              AudioFileFilters, L"wav", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::OpenAudioBank:
+            path = chooseFile(window.getNativeHandle(), false, L"Open audio bank",
+                              AudioBankFileFilters, L"audiobank.json", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::SaveAudioBankAs:
+            path = chooseFile(window.getNativeHandle(), true, L"Save audio bank",
+                              AudioBankFileFilters, L"audiobank.json", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::OpenParticleFile:
+            path = chooseFile(window.getNativeHandle(), false, L"Open particle config",
+                              ParticleFileFilters, L"json", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::SaveParticleFileAs:
+            path = chooseFile(window.getNativeHandle(), true, L"Save particle config",
+                              ParticleFileFilters, L"json", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::OpenImageFile:
+            path = chooseFile(window.getNativeHandle(), false, L"Open image file",
+                              ImageFileFilters, L"png", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::SavePackedSheet:
+            path = chooseFile(window.getNativeHandle(), true, L"Save packed spritesheet PNG",
+                              PngFileFilters, L"png", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::OpenPalette:
+            path = chooseFile(window.getNativeHandle(), false, L"Open WinTools palette",
+                              PaletteFileFilters, L"wtpal.json", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::SavePaletteAs:
+            path = chooseFile(window.getNativeHandle(), true, L"Save WinTools palette",
+                              PaletteFileFilters, L"wtpal.json", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::OpenCutterJson:
+            path = chooseFile(window.getNativeHandle(), false, L"Import SpriteSheetCutter JSON",
+                              CutterFileFilters, L"json", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::SaveCutterJson:
+            path = chooseFile(window.getNativeHandle(), true, L"Export SpriteSheetCutter JSON",
+                              CutterFileFilters, L"json", dialogRequest.initialPath, localError);
+            break;
         }
+        if (dialogError) *dialogError = std::move(localError);
+        return path;
+#else
+        (void)window;
+        (void)dialogRequest;
+        if (dialogError) *dialogError = "Native file dialogs are only available on Windows";
+        return std::nullopt;
+#endif
     }
 
     template <typename SelectionHandler>
@@ -3342,47 +3632,29 @@ private:
                        std::string& error) {
         win::tools::WinToolsFileDialogProvider provider =
             [&window](const win::tools::WinToolsFileDialogRequest& dialogRequest,
-                      std::string* dialogError)
-                -> std::optional<std::filesystem::path> {
-#ifdef _WIN32
-                std::string localError;
-                std::optional<std::filesystem::path> path;
-                switch (dialogRequest.kind) {
-                case win::tools::WinToolsFileDialogKind::OpenAnimation:
-                    path = chooseFile(
-                        window.getNativeHandle(), false, L"Open animation clip",
-                        AnimationClipFileFilters, L"json",
-                        dialogRequest.initialPath, localError);
-                    break;
-                case win::tools::WinToolsFileDialogKind::SaveAnimationAs:
-                    path = chooseFile(
-                        window.getNativeHandle(), true, L"Save animation clip",
-                        AnimationClipFileFilters, L"anim.json",
-                        dialogRequest.initialPath, localError);
-                    break;
-                case win::tools::WinToolsFileDialogKind::OpenTiledMap:
-                    path = chooseFile(
-                        window.getNativeHandle(), false, L"Open Tiled map",
-                        TiledMapFileFilters, L"tmx",
-                        dialogRequest.initialPath, localError);
-                    break;
-                }
-                if (dialogError) {
-                    *dialogError = std::move(localError);
-                }
-                return path;
-#else
-                (void)window;
-                (void)dialogRequest;
-                if (dialogError) {
-                    *dialogError = "Native file dialogs are only available on Windows";
-                }
-                return std::nullopt;
-#endif
+                      std::string* dialogError) {
+                return invokeNativeDialog(window, dialogRequest, dialogError);
             };
         return win::tools::chooseAndHandleFile(
-            provider, request, std::forward<SelectionHandler>(handleSelection),
-            &error);
+            provider, request, std::forward<SelectionHandler>(handleSelection), &error);
+    }
+
+    void enterAnimation() {
+        m_navigation.showAnimation();
+        if (!m_initialClipAttempted && !m_initialClip.empty()) {
+            m_initialClipAttempted = true;
+            std::string error;
+            if (!m_editor.loadFile(m_initialClip, &error)) {
+                m_homeStatus = "Could not open animation clip: " + error;
+            }
+        }
+    }
+
+    void startNewEmptyAnimation() {
+        m_editor.createEmpty();
+        m_initialClipAttempted = true;
+        m_homeStatus.clear();
+        m_navigation.showAnimation();
     }
 
     void startAnimationFromBasePreset() {
@@ -3405,33 +3677,27 @@ private:
         const bool opened = runFileDialog(
             window, request,
             [this](const std::filesystem::path& path, std::string* loadError) {
-                if (!m_editor.loadFile(path, loadError)) {
-                    return false;
-                }
+                if (!m_editor.loadFile(path, loadError)) return false;
                 m_initialClipAttempted = true;
                 m_homeStatus.clear();
                 m_navigation.showAnimation();
                 return true;
             },
             error);
-        if (!opened && !error.empty()) {
-            m_homeStatus = error;
-        }
+        if (!opened && !error.empty()) m_homeStatus = error;
     }
 
     void saveAnimationAsDialog(sf::RenderWindow& window) {
         if (!m_editor.hasClip()) {
-            m_homeStatus = "Create or open an animation before using Save As.";
+            m_homeStatus = "Créez ou ouvrez une animation avant d'enregistrer sous.";
             return;
         }
         std::filesystem::path initialPath = m_editor.getClipPath();
         if (m_editor.requiresSaveAs()) {
-            initialPath = std::filesystem::current_path() /
-                          "New Animation.anim.json";
+            initialPath = std::filesystem::current_path() / "New Animation.anim.json";
         }
         const win::tools::WinToolsFileDialogRequest request{
-            win::tools::WinToolsFileDialogKind::SaveAnimationAs,
-            std::move(initialPath)
+            win::tools::WinToolsFileDialogKind::SaveAnimationAs, std::move(initialPath)
         };
         std::string error;
         const bool saved = runFileDialog(
@@ -3440,10 +3706,35 @@ private:
                 return m_editor.saveFileAs(path, saveError);
             },
             error);
-        if (!saved && !error.empty()) {
+        if (!saved && !error.empty()) m_homeStatus = error;
+        else if (saved) m_homeStatus.clear();
+    }
+
+    void openEntityFromHome(sf::RenderWindow& window) {
+        std::string error;
+        if (auto p = invokeNativeDialog(window,
+                {win::tools::WinToolsFileDialogKind::OpenEntity, m_entityWorkspace.getPath()}, &error)) {
+            if (m_entityWorkspace.loadFile(*p, &error)) {
+                m_navigation.showEntity();
+            } else {
+                m_homeStatus = error;
+            }
+        } else if (!error.empty()) {
             m_homeStatus = error;
-        } else if (saved) {
-            m_homeStatus.clear();
+        }
+    }
+
+    void openCharacterFromHome(sf::RenderWindow& window) {
+        std::string error;
+        if (auto p = invokeNativeDialog(window,
+                {win::tools::WinToolsFileDialogKind::OpenCharacter, m_fighterWorkspace.getPath()}, &error)) {
+            if (m_fighterWorkspace.loadFile(*p, &error)) {
+                m_navigation.showFightingCharacter();
+            } else {
+                m_homeStatus = error;
+            }
+        } else if (!error.empty()) {
+            m_homeStatus = error;
         }
     }
 
@@ -3457,157 +3748,318 @@ private:
             window, request,
             [this](const std::filesystem::path& path, std::string*) {
                 loadTiledMap(path);
-                if (!m_tiledMapWorkspace.isLoaded()) {
-                    return false;
-                }
+                if (!m_tiledMapWorkspace.isLoaded()) return false;
                 m_navigation.showEntityLevel();
                 return true;
             },
             error);
-        if (!loaded && !error.empty()) {
-            m_levelStatus = error;
-        }
+        if (!loaded && !error.empty()) m_levelStatus = error;
     }
 
     void renderMainMenuBar(sf::RenderWindow& window) {
-        if (!ImGui::BeginMainMenuBar()) {
-            return;
+        if (!ImGui::BeginMainMenuBar()) return;
+        const auto dest = m_navigation.current();
+
+        if (ImGui::MenuItem("Accueil", "Esc", dest == win::tools::WinToolsDestination::Home)) {
+            m_mapPanActive = false;
+            m_navigation.showHome();
         }
-        if (ImGui::BeginMenu("File")) {
-            if (ImGui::MenuItem("New animation from Base preset")) {
-                startAnimationFromBasePreset();
+        ImGui::Separator();
+        if (ImGui::BeginMenu("Ateliers")) {
+            if (ImGui::MenuItem("Animation", nullptr, dest == win::tools::WinToolsDestination::Animation)) {
+                enterAnimation();
             }
-            if (ImGui::MenuItem("Open animation...", "Ctrl+O")) {
-                openAnimationDialog(window);
+            if (ImGui::MenuItem("Entité (.wtentity.json)", nullptr, dest == win::tools::WinToolsDestination::Entity)) {
+                m_navigation.showEntity();
+            }
+            if (ImGui::MenuItem("FightingCharacter (WinEngine Fighting)", nullptr, dest == win::tools::WinToolsDestination::FightingCharacter)) {
+                m_navigation.showFightingCharacter();
+            }
+            if (ImGui::MenuItem("Niveau Tiled (.tmx)", nullptr, dest == win::tools::WinToolsDestination::EntityLevel)) {
+                m_navigation.showEntityLevel();
             }
             ImGui::Separator();
-            if (ImGui::MenuItem(
-                    "Save animation", "Ctrl+S", false,
-                    m_editor.hasClip() && !m_editor.requiresSaveAs())) {
-                std::string error;
-                if (!m_editor.saveFile(&error)) {
-                    m_homeStatus = error;
-                }
+            if (ImGui::MenuItem("Connecteur Audio (AudioManager)", nullptr, dest == win::tools::WinToolsDestination::AudioBank)) {
+                m_navigation.showAudioBank();
             }
-            if (ImGui::MenuItem(
-                    "Save animation as...", "Ctrl+Shift+S", false,
-                    m_editor.hasClip())) {
+            if (ImGui::MenuItem("Connecteur Particules / VFX", nullptr, dest == win::tools::WinToolsDestination::Particles)) {
+                m_navigation.showParticles();
+            }
+            ImGui::EndMenu();
+        }
+
+        if (ImGui::BeginMenu("Fichier")) {
+            if (ImGui::MenuItem("Nouvelle animation (vide)")) startNewEmptyAnimation();
+            if (ImGui::MenuItem("Charger exemple Idle (preset)")) startAnimationFromBasePreset();
+            if (ImGui::MenuItem("Ouvrir animation...")) openAnimationDialog(window);
+            if (ImGui::MenuItem("Enregistrer animation", "Ctrl+S", false,
+                                m_editor.hasClip() && !m_editor.requiresSaveAs())) {
+                std::string error;
+                if (!m_editor.saveFile(&error)) m_homeStatus = error;
+            }
+            if (ImGui::MenuItem("Enregistrer animation sous...", "Ctrl+Shift+S", false, m_editor.hasClip())) {
                 saveAnimationAsDialog(window);
             }
             ImGui::Separator();
-            if (ImGui::MenuItem("Open Tiled map...")) {
-                openTiledMapDialog(window);
+            if (ImGui::MenuItem("Nouvelle entité")) {
+                m_entityWorkspace.newEntity();
+                m_navigation.showEntity();
             }
-            if (ImGui::MenuItem("Home")) {
-                m_mapPanActive = false;
-                m_navigation.showHome();
+            if (ImGui::MenuItem("Ouvrir entité...")) openEntityFromHome(window);
+            if (ImGui::MenuItem("Nouveau FightingCharacter (vide)")) {
+                m_fighterWorkspace.newCharacter();
+                m_navigation.showFightingCharacter();
             }
+            if (ImGui::MenuItem("Ouvrir FightingCharacter...")) openCharacterFromHome(window);
+            ImGui::Separator();
+            if (ImGui::MenuItem("Ouvrir carte Tiled (.tmx)...")) openTiledMapDialog(window);
             ImGui::EndMenu();
         }
-        if (ImGui::BeginMenu("Workspace")) {
-            if (ImGui::MenuItem(
-                    "Home", nullptr,
-                    m_navigation.current() == win::tools::WinToolsDestination::Home)) {
-                m_navigation.showHome();
-            }
-            if (ImGui::MenuItem(
-                    "Animation", nullptr,
-                    m_navigation.current() == win::tools::WinToolsDestination::Animation)) {
-                enterAnimation();
-            }
-            if (ImGui::MenuItem(
-                    "Entity / Level tools", nullptr,
-                    m_navigation.current() == win::tools::WinToolsDestination::EntityLevel)) {
-                m_navigation.showEntityLevel();
-            }
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("View")) {
-            if (ImGui::MenuItem(
-                    "Reset animation view", nullptr, false,
-                    m_navigation.current() == win::tools::WinToolsDestination::Animation &&
-                        m_editor.hasClip())) {
+
+        if (ImGui::BeginMenu("Affichage")) {
+            if (ImGui::MenuItem("Reset vue animation", nullptr, false,
+                                dest == win::tools::WinToolsDestination::Animation && m_editor.hasClip())) {
                 m_editor.resetView();
             }
-            if (ImGui::MenuItem(
-                    "Reset Tiled view", nullptr, false,
-                    m_navigation.current() == win::tools::WinToolsDestination::EntityLevel &&
-                        m_tiledMapWorkspace.isLoaded())) {
+            if (ImGui::MenuItem("Centrer vue Tiled (0,0)", nullptr, false,
+                                dest == win::tools::WinToolsDestination::EntityLevel && m_tiledMapWorkspace.isLoaded())) {
                 m_mapViewport.reset();
             }
-            ImGui::MenuItem(
-                "Show X/Y coordinate axes", nullptr, &m_showMapAxes,
-                m_navigation.current() == win::tools::WinToolsDestination::EntityLevel);
+            if (ImGui::MenuItem("Recadrer carte Tiled", nullptr, false,
+                                dest == win::tools::WinToolsDestination::EntityLevel && m_tiledMapWorkspace.isLoaded())) {
+                m_mapViewport.fitToMap();
+            }
+            ImGui::MenuItem("Axes X/Y sur carte Tiled", nullptr, &m_showMapAxes,
+                            dest == win::tools::WinToolsDestination::EntityLevel);
             ImGui::EndMenu();
         }
-        if (ImGui::BeginMenu("Help")) {
-            ImGui::TextUnformatted("Animation: middle mouse or Space+drag pans.");
-            ImGui::TextUnformatted("Tiled preview: middle mouse or Space+drag pans.");
-            ImGui::TextUnformatted("Mouse wheel zooms around the pointer.");
-            ImGui::TextUnformatted("Tiles and tile layers remain in Tiled.");
-            ImGui::EndMenu();
+
+        const char* activeLabel = "Accueil";
+        switch (dest) {
+        case win::tools::WinToolsDestination::Animation: activeLabel = "Animation"; break;
+        case win::tools::WinToolsDestination::Entity: activeLabel = "Entité"; break;
+        case win::tools::WinToolsDestination::FightingCharacter:
+            activeLabel = m_fighterWorkspace.isLiveTestActive()
+                ? "FightingCharacter  |  TEST LIVE"
+                : "FightingCharacter";
+            break;
+        case win::tools::WinToolsDestination::EntityLevel: activeLabel = "Niveau Tiled (.tmx)"; break;
+        case win::tools::WinToolsDestination::AudioBank: activeLabel = "Connecteur Audio"; break;
+        case win::tools::WinToolsDestination::Particles: activeLabel = "Connecteur Particules / VFX"; break;
+        default: break;
         }
+        ImGui::Separator();
+        ImGui::TextDisabled("WinTools  >  %s", activeLabel);
         ImGui::EndMainMenuBar();
     }
 
-    void renderHome(sf::RenderWindow& window) {
+    bool isDestinationDirty(win::tools::WinToolsDestination dest) const noexcept {
+        switch (dest) {
+        case win::tools::WinToolsDestination::Animation: return m_editor.isDirty();
+        case win::tools::WinToolsDestination::Entity: return m_entityWorkspace.isDirty();
+        case win::tools::WinToolsDestination::FightingCharacter: return m_fighterWorkspace.isDirty();
+        case win::tools::WinToolsDestination::AudioBank: return m_audioConnector.isDirty();
+        default: return false;
+        }
+    }
+
+    float renderTabBar(sf::RenderWindow& window, float menuBarHeight) {
+        const float barHeight = ImGui::GetFrameHeight() + 6.f;
+        const float width = std::max(1.f, ImGui::GetIO().DisplaySize.x);
+        (void)window;
+
+        ImGui::SetNextWindowPos(ImVec2(0.f, menuBarHeight), ImGuiCond_Always);
+        ImGui::SetNextWindowSize(ImVec2(width, barHeight), ImGuiCond_Always);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(6.f, 3.f));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.06f, 0.075f, 0.10f, 1.f));
+
+        const ImGuiWindowFlags flags =
+            ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+            ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
+            ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
+            ImGuiWindowFlags_NoSavedSettings;
+
+        if (ImGui::Begin("##WinToolsTabBar", nullptr, flags)) {
+            const auto current = m_navigation.current();
+            const bool externalSwitch = (current != m_lastTabSelection);
+            if (ImGui::BeginTabBar("##wintools-open-tabs",
+                                   ImGuiTabBarFlags_Reorderable |
+                                       ImGuiTabBarFlags_FittingPolicyScroll)) {
+                const ImGuiTabItemFlags homeFlags =
+                    (externalSwitch && current == win::tools::WinToolsDestination::Home)
+                        ? ImGuiTabItemFlags_SetSelected
+                        : ImGuiTabItemFlags_None;
+                if (ImGui::BeginTabItem("Accueil##wt-tab-home", nullptr, homeFlags)) {
+                    if (!externalSwitch && current != win::tools::WinToolsDestination::Home) {
+                        m_mapPanActive = false;
+                        m_navigation.showHome();
+                    }
+                    ImGui::EndTabItem();
+                }
+
+                const auto tabs = m_navigation.openTabs();
+                for (const auto tab : tabs) {
+                    bool keepOpen = true;
+                    const bool dirty = isDestinationDirty(tab);
+                    const char* baseName = win::tools::destinationTabLabel(tab);
+                    char label[128];
+                    std::snprintf(label, sizeof(label), "%s%s###wt-tab-%d",
+                                  baseName, dirty ? " *" : "", static_cast<int>(tab));
+                    const ImGuiTabItemFlags tabFlags =
+                        (externalSwitch && current == tab)
+                            ? ImGuiTabItemFlags_SetSelected
+                            : ImGuiTabItemFlags_None;
+                    if (ImGui::BeginTabItem(label, &keepOpen, tabFlags)) {
+                        if (!externalSwitch && current != tab) {
+                            m_mapPanActive = false;
+                            m_navigation.openTab(tab);
+                        }
+                        ImGui::EndTabItem();
+                    }
+                    if (!keepOpen) {
+                        if (tab == win::tools::WinToolsDestination::FightingCharacter &&
+                            m_fighterWorkspace.isLiveTestActive()) {
+                            m_fighterWorkspace.exitLiveTest();
+                        }
+                        if (tab == win::tools::WinToolsDestination::EntityLevel) {
+                            m_mapPanActive = false;
+                        }
+                        m_navigation.closeTab(tab);
+                    }
+                }
+                ImGui::EndTabBar();
+            }
+            m_lastTabSelection = m_navigation.current();
+        }
+        ImGui::End();
+        ImGui::PopStyleColor();
+        ImGui::PopStyleVar(2);
+        return barHeight;
+    }
+
+    void renderHome(sf::RenderWindow& window, float topInset) {
         const sf::Vector2u windowSize = window.getSize();
         const ImVec2 displaySize(
             static_cast<float>(windowSize.x), static_cast<float>(windowSize.y));
-        const float topInset = ImGui::GetFrameHeight();
-        const float cardWidth = std::min(720.f, std::max(1.f, displaySize.x - 40.f));
-        const float cardHeight = std::min(
-            440.f, std::max(1.f, displaySize.y - topInset - 20.f));
-        ImGui::SetNextWindowSize(ImVec2(cardWidth, cardHeight), ImGuiCond_Always);
+        const float cardPanelW = std::min(920.f, std::max(320.f, displaySize.x - 48.f));
+        const float cardPanelH = std::min(560.f, std::max(280.f, displaySize.y - topInset - 36.f));
+
+        ImGui::SetNextWindowSize(ImVec2(cardPanelW, cardPanelH), ImGuiCond_Always);
         ImGui::SetNextWindowPos(ImVec2(
-            (displaySize.x - cardWidth) * 0.5f,
-            topInset + std::max(12.f, (displaySize.y - topInset - cardHeight) * 0.5f)),
+            (displaySize.x - cardPanelW) * 0.5f,
+            topInset + std::max(12.f, (displaySize.y - topInset - cardPanelH) * 0.5f)),
             ImGuiCond_Always);
+
         if (!ImGui::Begin("WinTools Home", nullptr,
-                          ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
-                              ImGuiWindowFlags_NoSavedSettings)) {
+                          ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                              ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings)) {
             ImGui::End();
             return;
         }
-        ImGui::TextUnformatted("WinTools");
-        ImGui::TextDisabled("Animation authoring and WinEngine runtime-entity tools");
-        ImGui::Separator();
-        ImGui::TextUnformatted("Animation");
-        ImGui::TextWrapped(
-            "Start from the bundled Idle base preset, or open an existing .anim.json clip.");
-        if (ImGui::Button("New animation from Base preset (Idle, 2 frames)",
-                          ImVec2(-1.f, 44.f))) {
-            startAnimationFromBasePreset();
-        }
-        if (ImGui::Button("Open animation...  (Ctrl+O)",
-                          ImVec2(-1.f, 40.f))) {
-            openAnimationDialog(window);
-        }
+
+        ImGui::TextUnformatted("WINTOOLS  —  Hub d'intégration WinEngine");
+        ImGui::TextDisabled("Que veux-tu faire ? Chaque atelier s'ouvre dans un onglet persistant en haut.");
         ImGui::Spacing();
         ImGui::Separator();
-        ImGui::TextUnformatted("Entity / Level tools");
-        ImGui::TextWrapped(
-            "Preview a Tiled map and place WinEngine runtime entities. Map editing stays in Tiled.");
-        if (ImGui::Button("Open Entity / Level workspace",
-                          ImVec2(-1.f, 44.f))) {
+        ImGui::Spacing();
+
+        const float gap = 14.f;
+        const float halfW = std::max(140.f, (ImGui::GetContentRegionAvail().x - gap) * 0.5f);
+        const float cardH = 148.f;
+
+        // Row 1: Animation | Entité
+        ImGui::BeginChild("card-anim", ImVec2(halfW, cardH), true);
+        ImGui::TextUnformatted("ANIMATION, CUTTER & PALETTES");
+        ImGui::TextDisabled("Frames, Add frame, Spritesheet Cutter, palettes auto et boîtes.");
+        ImGui::Spacing();
+        if (ImGui::Button("Nouvelle animation (vide)", ImVec2(-1.f, 34.f))) {
+            startNewEmptyAnimation();
+        }
+        const float animSubW = std::max(80.f, (ImGui::GetContentRegionAvail().x - 8.f) * 0.5f);
+        if (ImGui::Button("Ouvrir animation...", ImVec2(animSubW, 34.f))) {
+            openAnimationDialog(window);
+        }
+        ImGui::SameLine(0.f, 8.f);
+        if (ImGui::Button("Exemple Idle", ImVec2(animSubW, 34.f))) {
+            startAnimationFromBasePreset();
+        }
+        ImGui::EndChild();
+
+        ImGui::SameLine(0.f, gap);
+
+        ImGui::BeginChild("card-entity", ImVec2(halfW, cardH), true);
+        ImGui::TextUnformatted("ENTITÉ (.wtentity.json)");
+        ImGui::TextDisabled("Assemble animation, sons AudioManager, VFX et propriétés.");
+        ImGui::Spacing();
+        if (ImGui::Button("Créer une entité", ImVec2(-1.f, 34.f))) {
+            m_entityWorkspace.newEntity();
+            m_navigation.showEntity();
+        }
+        if (ImGui::Button("Ouvrir une entité...", ImVec2(-1.f, 34.f))) {
+            openEntityFromHome(window);
+        }
+        ImGui::EndChild();
+
+        ImGui::Spacing();
+
+        // Row 2: FightingCharacter | Niveau Tiled
+        ImGui::BeginChild("card-fighter", ImVec2(halfW, cardH), true);
+        ImGui::TextUnformatted("FIGHTING CHARACTER");
+        ImGui::TextDisabled("Coups, frame data, hitboxes, inputs + Test Live 60 Hz.");
+        ImGui::Spacing();
+        if (ImGui::Button("Créer un FightingCharacter", ImVec2(-1.f, 34.f))) {
+            m_fighterWorkspace.newCharacter();
+            m_navigation.showFightingCharacter();
+        }
+        if (ImGui::Button("Ouvrir un combattant...", ImVec2(-1.f, 34.f))) {
+            openCharacterFromHome(window);
+        }
+        ImGui::EndChild();
+
+        ImGui::SameLine(0.f, gap);
+
+        ImGui::BeginChild("card-level", ImVec2(halfW, cardH), true);
+        ImGui::TextUnformatted("NIVEAU TILED (.tmx)");
+        ImGui::TextDisabled("Aperçu MapLoader, calques et placement d'entités runtime.");
+        ImGui::Spacing();
+        if (ImGui::Button("Ouvrir l'atelier Niveau Tiled", ImVec2(-1.f, 34.f))) {
             m_navigation.showEntityLevel();
         }
+        if (ImGui::Button("Parcourir cartes .tmx...", ImVec2(-1.f, 34.f))) {
+            openTiledMapDialog(window);
+        }
+        ImGui::EndChild();
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::TextDisabled("Connecteurs moteur (alimentent Entité et FightingCharacter)");
+        ImGui::Spacing();
+        if (ImGui::Button("Banque Audio  (WinEngine AudioManager)", ImVec2(halfW, 42.f))) {
+            m_navigation.showAudioBank();
+        }
+        ImGui::SameLine(0.f, gap);
+        if (ImGui::Button("Particules / VFX  (WinEngine ParticleSystem)", ImVec2(halfW, 42.f))) {
+            m_navigation.showParticles();
+        }
+
         if (!m_homeStatus.empty()) {
             ImGui::Spacing();
+            ImGui::Separator();
             ImGui::TextWrapped("%s", m_homeStatus.c_str());
         }
         ImGui::End();
     }
 
-    void renderEntityLevel(sf::RenderWindow& window) {
+    void renderEntityLevel(sf::RenderWindow& window, float topInset) {
+        const sf::FloatRect canvas = mapCanvasBounds(window);
+        const sf::Vector2u windowSize = window.getSize();
         if (m_tiledMapWorkspace.isLoaded()) {
-            const sf::FloatRect canvas = mapCanvasBounds(window);
             const sf::Vector2f mapSize = m_tiledMapWorkspace.getMap().getMapSize();
             m_mapViewport.configure(canvas, mapSize);
             sf::View mapView;
             mapView.setCenter(m_mapViewport.getViewCenter());
             mapView.setSize(m_mapViewport.getViewSize());
-            const sf::Vector2u windowSize = window.getSize();
             mapView.setViewport(sf::FloatRect(
                 {canvas.position.x / static_cast<float>(windowSize.x),
                  canvas.position.y / static_cast<float>(windowSize.y)},
@@ -3616,94 +4068,162 @@ private:
             const sf::View previousView = window.getView();
             window.setView(mapView);
 
-            const sf::Vector2f viewSize = m_mapViewport.getViewSize();
-            const sf::Vector2f viewCenter = m_mapViewport.getViewCenter();
-            sf::RectangleShape background(viewSize);
-            background.setPosition({
-                viewCenter.x - viewSize.x * 0.5f,
-                viewCenter.y - viewSize.y * 0.5f
-            });
-            background.setFillColor(sf::Color(19, 24, 32));
-            window.draw(background);
+            win::tools::drawAdaptiveViewportGrid(window, mapView, canvas, 32.f, m_showMapAxes);
             m_tiledMapWorkspace.getMap().render(window);
-            renderMapAxes(window);
             renderMapObjectMarkers(window);
             window.setView(previousView);
+            win::tools::drawViewportOriginLabels(window, mapView, canvas, m_showMapAxes);
+        } else if (windowSize.x > 2u && windowSize.y > 2u) {
+            const ImVec2 ds = ImGui::GetIO().DisplaySize;
+            const float sx = std::max(0.01f, static_cast<float>(windowSize.x) / std::max(1.f, ds.x));
+            const float sy = std::max(0.01f, static_cast<float>(windowSize.y) / std::max(1.f, ds.y));
+            sf::View emptyView;
+            emptyView.setCenter({0.f, 0.f});
+            emptyView.setSize({canvas.size.x / sx, canvas.size.y / sy});
+            emptyView.setViewport(sf::FloatRect(
+                {canvas.position.x / static_cast<float>(windowSize.x),
+                 canvas.position.y / static_cast<float>(windowSize.y)},
+                {canvas.size.x / static_cast<float>(windowSize.x),
+                 canvas.size.y / static_cast<float>(windowSize.y)}));
+            const sf::View previousView = window.getView();
+            window.setView(emptyView);
+            win::tools::drawAdaptiveViewportGrid(window, emptyView, canvas, 32.f, m_showMapAxes);
+            window.setView(previousView);
+            win::tools::drawViewportOriginLabels(window, emptyView, canvas, m_showMapAxes);
         }
 
-        const float topInset = ImGui::GetFrameHeight();
         const float panelHeight = std::max(
             180.f, static_cast<float>(window.getSize().y) - topInset - 20.f);
         ImGui::SetNextWindowPos(ImVec2(12.f, topInset + 8.f), ImGuiCond_Always);
-        ImGui::SetNextWindowSize(ImVec2(380.f, panelHeight), ImGuiCond_Always);
-        if (!ImGui::Begin("Entity / Level tools", nullptr,
+        ImGui::SetNextWindowSize(ImVec2(390.f, panelHeight), ImGuiCond_Always);
+        if (!ImGui::Begin("Niveau Tiled  |  Connecteur MapLoader", nullptr,
                           ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
                               ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings)) {
             ImGui::End();
             return;
         }
 
-        ImGui::TextWrapped("Tiled remains the map editor. This workspace only stages "
-                           "WinEngine runtime objects in the existing TMX save layer.");
+        ImGui::TextWrapped("Tiled reste votre éditeur de cartes. WinTools connecte "
+                           "vos entités et combattants WinEngine dans la couche runtime TMX.");
         ImGui::Separator();
-        if (ImGui::Button("Browse Tiled maps...")) {
+        if (ImGui::Button("Ouvrir carte .tmx...")) {
             openTiledMapDialog(window);
         }
-        ImGui::TextDisabled(
-            "Pan: middle mouse or Space+left drag | Zoom: wheel | Reset: View menu");
         if (m_tiledMapWorkspace.isLoaded()) {
+            ImGui::SameLine();
+            if (ImGui::Button("Recharger depuis Tiled")) {
+                std::string error;
+                m_levelStatus = m_tiledMapWorkspace.reload(&error)
+                    ? "Carte rechargée depuis Tiled."
+                    : error;
+            }
+            if (ImGui::Button("Centrer (0,0)")) {
+                m_mapViewport.reset();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Recadrer la carte")) {
+                m_mapViewport.fitToMap();
+            }
+            ImGui::SameLine();
+            ImGui::Checkbox("Axes", &m_showMapAxes);
+            ImGui::TextDisabled("Pan: clic molette ou Espace+drag | Zoom: molette");
             ImGui::TextWrapped("TMX: %s",
-                               m_tiledMapWorkspace.getPath().u8string().c_str());
-            ImGui::Text("Size: %.0f x %.0f",
+                               m_tiledMapWorkspace.getPath().filename().u8string().c_str());
+            ImGui::Text("Taille: %.0f x %.0f",
                         m_tiledMapWorkspace.getMap().getMapSize().x,
                         m_tiledMapWorkspace.getMap().getMapSize().y);
-            ImGui::Separator();
-            ImGui::Text("Map objects");
-            const auto& objects = m_tiledMapWorkspace.getMap().getObjects();
-            if (objects.empty()) {
-                ImGui::TextDisabled("No map objects.");
-            }
-            for (std::size_t index = 0; index < objects.size(); ++index) {
-                const std::string label = objects[index].name.empty()
-                    ? "Object " + std::to_string(index + 1)
-                    : objects[index].name;
-                if (ImGui::Selectable(label.c_str(), m_selectedMapObject == index)) {
-                    m_selectedMapObject = index;
-                    m_placementPosition = objects[index].position;
+
+            if (ImGui::CollapsingHeader("Calques Tiled (visibilité)")) {
+                const auto& names = m_tiledMapWorkspace.getMap().getLayerNames();
+                for (std::size_t i = 0; i < names.size(); ++i) {
+                    bool visible = m_tiledMapWorkspace.getMap().isLayerVisible(static_cast<int>(i));
+                    if (ImGui::Checkbox(names[i].c_str(), &visible)) {
+                        m_tiledMapWorkspace.getMap().setLayerVisible(static_cast<int>(i), visible);
+                    }
                 }
             }
-            ImGui::Separator();
-            ImGui::Text("Place runtime entity");
-            ImGui::InputText("Name", m_entityName.data(), m_entityName.size());
-            ImGui::InputText("Entity type", m_entityType.data(), m_entityType.size());
-            ImGui::DragFloat2("Map position (pixels)", &m_placementPosition.x, 1.f);
-            if (ImGui::IsItemHovered()) {
-                ImGui::SetTooltip(
-                    "Map-local X/Y in pixels, measured from Tiled's top-left origin. "
-                    "Click the preview to set this position.");
+
+            if (ImGui::CollapsingHeader("Objets existants de la carte")) {
+                const auto& objects = m_tiledMapWorkspace.getMap().getObjects();
+                if (objects.empty()) {
+                    ImGui::TextDisabled("Aucun objet dans la carte.");
+                }
+                for (std::size_t index = 0; index < objects.size(); ++index) {
+                    const std::string label = objects[index].name.empty()
+                        ? "Object " + std::to_string(index + 1)
+                        : objects[index].name;
+                    if (ImGui::Selectable(label.c_str(), m_selectedMapObject == index)) {
+                        m_selectedMapObject = index;
+                        m_placementPosition = objects[index].position;
+                    }
+                }
             }
-            if (ImGui::Button("Add entity")) {
+
+            ImGui::Separator();
+            ImGui::TextUnformatted("Placer une entité / un combattant runtime");
+            ImGui::InputText("Nom", m_entityName.data(), m_entityName.size());
+            ImGui::InputText("Type", m_entityType.data(), m_entityType.size());
+            ImGui::InputText("Asset lié", m_entityAssetRef.data(), m_entityAssetRef.size());
+            if (ImGui::SmallButton("Lier .wtentity.json...")) {
+                std::string err;
+                if (auto p = invokeNativeDialog(window,
+                        {win::tools::WinToolsFileDialogKind::OpenEntity, m_entityWorkspace.getPath()}, &err)) {
+                    std::snprintf(m_entityAssetRef.data(), m_entityAssetRef.size(), "%s", p->u8string().c_str());
+                    if (m_entityType[0] == '\0') {
+                        std::snprintf(m_entityType.data(), m_entityType.size(), "%s", p->stem().u8string().c_str());
+                    }
+                }
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Lier combattant...")) {
+                std::string err;
+                if (auto p = invokeNativeDialog(window,
+                        {win::tools::WinToolsFileDialogKind::OpenCharacter, m_fighterWorkspace.getPath()}, &err)) {
+                    std::snprintf(m_entityAssetRef.data(), m_entityAssetRef.size(), "%s", p->u8string().c_str());
+                    if (m_entityType[0] == '\0') {
+                        std::snprintf(m_entityType.data(), m_entityType.size(), "%s", "Fighter");
+                    }
+                }
+            }
+            ImGui::DragFloat2("Position (px)", &m_placementPosition.x, 1.f);
+            if (ImGui::Button("Ajouter sur la carte")) {
                 std::string error;
-                if (m_tiledMapWorkspace.addEntity(
+                if (m_tiledMapWorkspace.addEntityWithAsset(
                         m_entityName.data(), m_entityType.data(),
-                        m_placementPosition, &error)) {
-                    m_levelStatus = "Runtime entity staged.";
+                        m_entityAssetRef.data(), m_placementPosition, &error)) {
+                    m_levelStatus = "Entité runtime ajoutée (pensez à sauvegarder le TMX).";
                     m_entityName[0] = '\0';
                 } else {
                     m_levelStatus = error;
                 }
             }
             ImGui::SameLine();
-            if (ImGui::Button("Save runtime entities to TMX")) {
+            if (ImGui::Button("Sauvegarder dans TMX")) {
                 std::string error;
                 m_levelStatus = m_tiledMapWorkspace.save(&error)
-                    ? "Runtime entities saved to the TMX map."
+                    ? "Objets runtime sauvegardés dans le fichier TMX."
                     : error;
             }
-            ImGui::Text("Staged entities: %zu",
-                        m_tiledMapWorkspace.getRuntimeEntities().size());
+
+            ImGui::Separator();
+            const auto& staged = m_tiledMapWorkspace.getRuntimeEntities();
+            ImGui::Text("Entités runtime (%zu)", staged.size());
+            for (std::size_t i = 0; i < staged.size(); ++i) {
+                ImGui::PushID(static_cast<int>(i));
+                ImGui::Text("%s [%s] (%.0f, %.0f)",
+                            staged[i].name.c_str(),
+                            staged[i].getProperty("entityType").c_str(),
+                            staged[i].position.x, staged[i].position.y);
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Suppr")) {
+                    m_tiledMapWorkspace.removeEntity(i);
+                    ImGui::PopID();
+                    break;
+                }
+                ImGui::PopID();
+            }
         } else {
-            ImGui::TextDisabled("Load a .tmx map to preview it and place runtime entities.");
+            ImGui::TextDisabled("Chargez une carte .tmx créée dans Tiled pour l'inspecter et y placer des entités.");
         }
         if (!m_levelStatus.empty()) {
             ImGui::Separator();
@@ -3719,69 +4239,17 @@ private:
             0.01f, static_cast<float>(windowSize.x) / std::max(1.f, displaySize.x));
         const float scaleY = std::max(
             0.01f, static_cast<float>(windowSize.y) / std::max(1.f, displaySize.y));
-        const float left = 404.f * scaleX;
-        const float top = ImGui::GetFrameHeight() * scaleY;
+        const float left = 414.f * scaleX;
+        const float top = m_topInset * scaleY;
         return sf::FloatRect(
             {left, top},
             {std::max(1.f, static_cast<float>(windowSize.x) - left),
              std::max(1.f, static_cast<float>(windowSize.y) - top)});
     }
 
-    void renderMapAxes(sf::RenderWindow& window) const {
-        if (!m_showMapAxes) {
-            return;
-        }
-        const sf::Vector2f viewSize = m_mapViewport.getViewSize();
-        const sf::Vector2f viewCenter = m_mapViewport.getViewCenter();
-        const float left = viewCenter.x - viewSize.x * 0.5f;
-        const float top = viewCenter.y - viewSize.y * 0.5f;
-        const float right = left + viewSize.x;
-        const float bottom = top + viewSize.y;
-        const float scale = m_mapViewport.getScale();
-        const float thickness = 1.5f / scale;
-
-        if (top <= 0.f && bottom >= 0.f) {
-            sf::RectangleShape xAxis({viewSize.x, thickness});
-            xAxis.setPosition({left, -thickness * 0.5f});
-            xAxis.setFillColor(sf::Color(230, 104, 104, 230));
-            window.draw(xAxis);
-        }
-        if (left <= 0.f && right >= 0.f) {
-            sf::RectangleShape yAxis({thickness, viewSize.y});
-            yAxis.setPosition({-thickness * 0.5f, top});
-            yAxis.setFillColor(sf::Color(98, 190, 225, 230));
-            window.draw(yAxis);
-        }
-
-        const sf::Vector2u windowSize = window.getSize();
-        const ImVec2 displaySize = ImGui::GetIO().DisplaySize;
-        const float scaleX = static_cast<float>(windowSize.x) /
-                             std::max(1.f, displaySize.x);
-        const float scaleY = static_cast<float>(windowSize.y) /
-                             std::max(1.f, displaySize.y);
-        ImDrawList* drawList = ImGui::GetForegroundDrawList();
-        if (top <= 0.f && bottom >= 0.f) {
-            const sf::Vector2f xLabel = m_mapViewport.worldToScreen({right - 18.f / scale, 0.f});
-            drawList->AddText(ImVec2(xLabel.x / scaleX, xLabel.y / scaleY - 8.f),
-                              IM_COL32(255, 150, 150, 255), "X");
-        }
-        if (left <= 0.f && right >= 0.f) {
-            const sf::Vector2f yLabel = m_mapViewport.worldToScreen({0.f, top + 18.f / scale});
-            drawList->AddText(ImVec2(yLabel.x / scaleX + 4.f, yLabel.y / scaleY),
-                              IM_COL32(130, 210, 240, 255), "Y");
-        }
-        const sf::Vector2f origin = m_mapViewport.worldToScreen({0.f, 0.f});
-        if (m_mapViewport.contains(origin)) {
-            drawList->AddText(ImVec2(origin.x / scaleX + 5.f, origin.y / scaleY + 4.f),
-                              IM_COL32(245, 232, 150, 255), "0,0");
-        }
-    }
-
     void renderMapObjectMarkers(sf::RenderWindow& window) const {
         for (const auto& object : m_tiledMapWorkspace.getMap().getObjects()) {
-            if (win::isRuntimeEntityMapObject(object)) {
-                continue;
-            }
+            if (win::isRuntimeEntityMapObject(object)) continue;
             if (object.bounds.size.x > 0.f && object.bounds.size.y > 0.f) {
                 sf::RectangleShape marker(object.bounds.size);
                 marker.setPosition(object.bounds.position);
@@ -3812,7 +4280,7 @@ private:
             m_selectedMapObject = 0;
             m_placementPosition = {};
             m_mapViewport.reset();
-            m_levelStatus = "Tiled map loaded.";
+            m_levelStatus = "Carte Tiled chargée.";
         } else {
             m_levelStatus = error;
         }
@@ -3836,9 +4304,7 @@ private:
             }
             return;
         }
-        if (!m_tiledMapWorkspace.isLoaded()) {
-            return;
-        }
+        if (!m_tiledMapWorkspace.isLoaded()) return;
         if (const auto* pressed = event.getIf<sf::Event::MouseButtonPressed>()) {
             const sf::Vector2f screen(
                 static_cast<float>(pressed->position.x),

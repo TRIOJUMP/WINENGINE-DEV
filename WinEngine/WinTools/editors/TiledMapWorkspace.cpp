@@ -33,8 +33,26 @@ bool TiledMapWorkspace::load(const std::filesystem::path& path, std::string* err
     return true;
 }
 
+bool TiledMapWorkspace::reload(std::string* error) {
+    if (!isLoaded()) {
+        if (error) *error = "No TMX map loaded to reload";
+        return false;
+    }
+    const auto path = m_path;
+    return load(path, error);
+}
+
 bool TiledMapWorkspace::addEntity(const std::string& name, const std::string& entityType,
                                  const sf::Vector2f& localPosition, std::string* error) {
+    return addEntityWithAsset(name, entityType, {}, localPosition, error);
+}
+
+bool TiledMapWorkspace::addEntityWithAsset(
+    const std::string& name,
+    const std::string& entityType,
+    const std::string& assetRef,
+    const sf::Vector2f& localPosition,
+    std::string* error) {
     if (error) error->clear();
     if (!isLoaded()) {
         if (error) *error = "Load a TMX map before adding runtime entities";
@@ -49,8 +67,19 @@ bool TiledMapWorkspace::addEntity(const std::string& name, const std::string& en
         return false;
     }
 
-    m_runtimeEntities.push_back(
-        makeRuntimeEntityMapObject(name, entityType, localPosition));
+    auto object = makeRuntimeEntityMapObject(name, entityType, localPosition);
+    if (!assetRef.empty()) {
+        object.properties["entityAsset"] = assetRef;
+    }
+    m_runtimeEntities.push_back(std::move(object));
+    return true;
+}
+
+bool TiledMapWorkspace::removeEntity(std::size_t index) {
+    if (index >= m_runtimeEntities.size()) {
+        return false;
+    }
+    m_runtimeEntities.erase(m_runtimeEntities.begin() + static_cast<std::ptrdiff_t>(index));
     return true;
 }
 

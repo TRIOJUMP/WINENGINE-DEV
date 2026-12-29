@@ -1,6 +1,10 @@
 add_executable(WinTools
     WinToolsMain.cpp
     editors/AnimEditor.cpp
+    editors/AudioConnector.cpp
+    editors/ParticleConnector.cpp
+    editors/EntityWorkspace.cpp
+    editors/FightingCharacterWorkspace.cpp
     editors/TiledMapWorkspace.cpp
     FrameExporter.cpp)
 target_link_libraries(WinTools PRIVATE WinEngine)

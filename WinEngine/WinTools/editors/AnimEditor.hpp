@@ -2,13 +2,16 @@
 
 #include "win/Animation/AnimFormat.hpp"
 #include "win/Animation/AnimationSystem.hpp"
+#include "win/Tools/WinToolsAssets.hpp"
 
 #include <SFML/Graphics.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -180,13 +183,34 @@ private:
 
 } // namespace detail
 
+using AnimFilePickCallback = std::function<std::optional<std::filesystem::path>(
+    bool save, const char* kind, const std::filesystem::path& initialPath, std::string* error)>;
+using AnimMultiImagePickCallback = std::function<std::vector<std::filesystem::path>(
+    std::string* error)>;
+
 class AnimEditor {
 public:
+    void setFilePickers(AnimFilePickCallback singlePicker,
+                        AnimMultiImagePickCallback multiImagePicker) {
+        m_filePicker = std::move(singlePicker);
+        m_multiImagePicker = std::move(multiImagePicker);
+    }
+    void setTopInset(float inset) noexcept { m_topInset = inset; }
+
+    void createEmpty();
     bool loadFile(const std::filesystem::path& path, std::string* error = nullptr);
     bool createFromPreset(const std::filesystem::path& path, std::string* error = nullptr);
+    bool loadSpriteSheet(const std::filesystem::path& path, std::string* error = nullptr);
+    bool appendImagesAsFrames(const std::vector<std::filesystem::path>& imagePaths,
+                              std::string* error = nullptr);
+    bool createFromImageSequence(const std::vector<std::filesystem::path>& imagePaths,
+                                 const std::filesystem::path& outputSheetPath,
+                                 std::string* error = nullptr);
     bool saveFile(std::string* error = nullptr);
     bool saveFileAs(const std::filesystem::path& path, std::string* error = nullptr);
+
     bool hasClip() const noexcept { return m_hasClip; }
+    bool isDirty() const noexcept { return m_dirty; }
     bool requiresSaveAs() const noexcept { return m_requiresSaveAs; }
     const std::filesystem::path& getClipPath() const noexcept { return m_clipPath; }
     void resetView() { resetWorkspaceView(); }
@@ -215,12 +239,40 @@ private:
     static constexpr const char* PreviewAnimationName = "WinTools.AnimEditor";
     static constexpr const char* PreviewTarget = "WinTools.AnimEditor";
 
+    AnimFilePickCallback m_filePicker;
+    AnimMultiImagePickCallback m_multiImagePicker;
+    float m_topInset = -1.f;
+
     std::filesystem::path m_clipPath;
     std::filesystem::path m_sheetPath;
     win::AnimClip m_clip;
     win::AnimClip m_savedClip;
+    sf::Image m_sheetImage;
+    bool m_hasSheetImage = false;
     std::shared_ptr<sf::Texture> m_sheetTexture;
+    std::shared_ptr<sf::Texture> m_remappedTexture;
+    bool m_palettePreviewEnabled = true;
+    bool m_palettePreviewDirty = false;
     win::AnimationSystem m_previewAnimations;
+
+    // Native Spritesheet Cutter state
+    win::SpriteSheetCutter m_cutter;
+    win::SpriteSheetCutterConfig m_cutterConfig;
+    std::vector<win::SpriteFrame> m_cutterPreviewFrames;
+    bool m_showCutterPreview = false;
+    bool m_cutterAppendMode = false;
+    int m_cutterModeIdx = 0;
+    float m_cutterDefaultDuration = 1.f / 12.f;
+
+    // Automatic multi-palette state
+    std::vector<win::tools::PaletteAsset> m_palettes;
+    int m_activePalette = -1;
+    std::vector<sf::Color> m_sourcePaletteColors;
+    int m_selectedColorIdx = 0;
+    int m_swapColorIdx = -1;
+    std::array<char, 128> m_paletteNameBuf{"default"};
+    std::array<char, 128> m_clipNameBuf{"New Animation"};
+
     int m_selectedFrame = -1;
     int m_selectedBox = -1;
     int m_lastObservedFrame = -1;
@@ -254,6 +306,7 @@ private:
     std::string m_status;
     std::string m_error;
 
+    float effectiveTopInset() const noexcept;
     void selectFrame(int index);
     void rebuildPreviewAnimation();
     bool frameFitsSheet(const win::AnimFrame& frame) const;
@@ -269,6 +322,16 @@ private:
     void redo();
     void finishWorkspaceDrag();
     void updateWorkspaceInteraction();
+
+    void extractPaletteFromSheet(bool createOrReplaceDefault);
+    void rebuildRemappedTextureIfNeeded();
+    std::shared_ptr<sf::Texture> activePreviewTexture();
+    void runCutterPreview();
+    void applyCutterFrames();
+    void renderFramesTab();
+    void renderCutterTab();
+    void renderPalettesTab();
+    void renderCutterSheetOverlay(sf::RenderWindow& window, const sf::FloatRect& canvas);
 };
 
 } // namespace win::tools
