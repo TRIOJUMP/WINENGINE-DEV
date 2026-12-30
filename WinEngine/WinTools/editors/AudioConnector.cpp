@@ -85,8 +85,13 @@ bool decodeAudioFileFloat(const std::filesystem::path& path,
 
     ma_decoder decoder{};
     ma_decoder_config cfg = ma_decoder_config_init(ma_format_f32, 0, 0);
+#ifdef _WIN32
+    const ma_result initRes = ma_decoder_init_file_w(path.c_str(), &cfg, &decoder);
+#else
     const std::string pathUtf8 = path.u8string();
-    if (ma_decoder_init_file(pathUtf8.c_str(), &cfg, &decoder) != MA_SUCCESS) {
+    const ma_result initRes = ma_decoder_init_file(pathUtf8.c_str(), &cfg, &decoder);
+#endif
+    if (initRes != MA_SUCCESS) {
         return setErr(error, "Impossible de décoder le fichier audio : " + path.filename().u8string());
     }
 

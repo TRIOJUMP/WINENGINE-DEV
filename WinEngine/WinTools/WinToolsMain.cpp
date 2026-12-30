@@ -14,6 +14,7 @@
 #include "editors/WinToolsNavigation.hpp"
 #include "editors/WinToolsViewportGrid.hpp"
 
+#include <SFML/Window/Keyboard.hpp>
 #include <imgui-SFML.h>
 #include <imgui.h>
 
