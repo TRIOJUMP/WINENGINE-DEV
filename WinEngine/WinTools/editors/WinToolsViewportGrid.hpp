@@ -35,8 +35,20 @@ inline void drawAdaptiveViewportGrid(
         gridStep *= 2.f;
     }
 
-    const float lineThicknessX = 0.9f / std::max(0.01f, pxPerWorldX);
-    const float lineThicknessY = 0.9f / std::max(0.01f, pxPerWorldY);
+    // Une ligne de moins d'un pixel peut tomber entre deux centres de pixels et ne rien allumer
+    // (grille invisible) : chaque ligne fait exactement un pixel, calé sur la grille de l'écran.
+    const float ppx = std::max(0.01f, pxPerWorldX);
+    const float ppy = std::max(0.01f, pxPerWorldY);
+    const float lineThicknessX = 1.f / ppx;
+    const float lineThicknessY = 1.f / ppy;
+    const auto snapX = [&](float x) {
+        const float pixel = std::floor(canvasPixels.position.x + (x - left) * ppx + 0.001f);
+        return left + (pixel - canvasPixels.position.x) / ppx;
+    };
+    const auto snapY = [&](float y) {
+        const float pixel = std::floor(canvasPixels.position.y + (y - top) * ppy + 0.001f);
+        return top + (pixel - canvasPixels.position.y) / ppy;
+    };
 
     // Guard against huge line counts at extreme zooms
     const float startX = std::floor(left / gridStep) * gridStep;
@@ -59,14 +71,14 @@ inline void drawAdaptiveViewportGrid(
             const sf::Color c = (idx % 5 == 0)
                 ? sf::Color(54, 66, 82, 220)
                 : sf::Color(37, 47, 61, 185);
-            appendRect(x - lineThicknessX * 0.5f, top, lineThicknessX, viewSize.y, c);
+            appendRect(snapX(x), top, lineThicknessX, viewSize.y, c);
         }
         for (float y = startY; y <= bottom; y += gridStep) {
             const int idx = static_cast<int>(std::lround(y / gridStep));
             const sf::Color c = (idx % 5 == 0)
                 ? sf::Color(54, 66, 82, 220)
                 : sf::Color(37, 47, 61, 185);
-            appendRect(left, y - lineThicknessY * 0.5f, viewSize.x, lineThicknessY, c);
+            appendRect(left, snapY(y), viewSize.x, lineThicknessY, c);
         }
         window.draw(lines);
     }
@@ -142,4 +154,46 @@ inline void drawViewportOriginLabels(
     dl->PopClipRect();
 }
 
+// Snap-to-grid partagé entre tous les ateliers WinTools (Animation, Particules, Tiled, Entité, Fighting).
+inline float snapFloatToGrid(float value, bool enabled, float step) noexcept {
+    if (!enabled || step <= 0.001f || !std::isfinite(value)) return value;
+    return std::round(value / step) * step;
+}
+
+inline sf::Vector2f snapVectorToGrid(sf::Vector2f v, bool enabled, float step) noexcept {
+    return {
+        snapFloatToGrid(v.x, enabled, step),
+        snapFloatToGrid(v.y, enabled, step)
+    };
+}
+
+inline bool drawSnapGridControls(bool& snapEnabled, float& gridStep, const char* idSuffix = "") {
+    bool changed = false;
+    ImGui::PushID(idSuffix);
+    changed |= ImGui::Checkbox("Snap grille", &snapEnabled);
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(76.f);
+    int stepIdx = 3;
+    constexpr float kSteps[] = {1.f, 2.f, 4.f, 8.f, 16.f, 32.f, 64.f};
+    constexpr const char* kStepLabels[] = {"1 px", "2 px", "4 px", "8 px", "16 px", "32 px", "64 px"};
+    for (int i = 0; i < 7; ++i) {
+        if (std::abs(gridStep - kSteps[i]) < 0.5f) {
+            stepIdx = i;
+            break;
+        }
+    }
+    if (ImGui::Combo("##pas", &stepIdx, kStepLabels, 7)) {
+        gridStep = kSteps[stepIdx];
+        changed = true;
+    }
+    ImGui::PopID();
+    return changed;
+}
+
+// Texte d'aide de navigation unifié.
+inline const char* viewportNavigationHint() noexcept {
+    return "Vue : clic droit / molette / Espace+glisser | Zoom : molette | Home : recentrer";
+}
+
 } // namespace win::tools
+

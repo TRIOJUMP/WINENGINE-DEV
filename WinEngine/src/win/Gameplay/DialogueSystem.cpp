@@ -305,26 +305,6 @@ DialogueNode DialogueNode::fromIni(CSimpleIniA& ini, const std::string& section)
 // DIALOGUE VARIABLES IMPLEMENTATION
 // =========================================================
 
-bool DialogueVariables::getBool(const std::string& key, bool defaultValue) const {
-    auto it = m_bools.find(key);
-    return it != m_bools.end() ? it->second : defaultValue;
-}
-
-int DialogueVariables::getInt(const std::string& key, int defaultValue) const {
-    auto it = m_ints.find(key);
-    return it != m_ints.end() ? it->second : defaultValue;
-}
-
-float DialogueVariables::getFloat(const std::string& key, float defaultValue) const {
-    auto it = m_floats.find(key);
-    return it != m_floats.end() ? it->second : defaultValue;
-}
-
-std::string DialogueVariables::getString(const std::string& key, const std::string& defaultValue) const {
-    auto it = m_strings.find(key);
-    return it != m_strings.end() ? it->second : defaultValue;
-}
-
 void DialogueVariables::startTimer(const std::string& key) {
     m_timers[key] = std::chrono::steady_clock::now();
 }
@@ -342,82 +322,9 @@ bool DialogueVariables::isTimerExpired(const std::string& key, float duration) c
     return getTimerElapsed(key) >= duration;
 }
 
-void DialogueVariables::clear() {
-    m_bools.clear();
-    m_ints.clear();
-    m_floats.clear();
-    m_strings.clear();
+void DialogueVariables::clear(bool notifyListeners) {
+    VariableStore::clear(notifyListeners);
     m_timers.clear();
-}
-
-nlohmann::json DialogueVariables::toJson() const {
-    nlohmann::json j;
-    j["bools"] = m_bools;
-    j["ints"] = m_ints;
-    j["floats"] = m_floats;
-    j["strings"] = m_strings;
-    return j;
-}
-
-void DialogueVariables::fromJson(const nlohmann::json& j) {
-    if (j.contains("bools")) {
-        for (auto& [key, val] : j["bools"].items()) m_bools[key] = val.get<bool>();
-    }
-    if (j.contains("ints")) {
-        for (auto& [key, val] : j["ints"].items()) m_ints[key] = val.get<int>();
-    }
-    if (j.contains("floats")) {
-        for (auto& [key, val] : j["floats"].items()) m_floats[key] = val.get<float>();
-    }
-    if (j.contains("strings")) {
-        for (auto& [key, val] : j["strings"].items()) m_strings[key] = val.get<std::string>();
-    }
-}
-
-void DialogueVariables::toIni(CSimpleIniA& ini, const std::string& section) const {
-    for (const auto& [key, val] : m_bools) {
-        ini.SetBoolValue(section.c_str(), key.c_str(), val);
-    }
-    for (const auto& [key, val] : m_ints) {
-        ini.SetLongValue(section.c_str(), key.c_str(), val);
-    }
-    for (const auto& [key, val] : m_floats) {
-        ini.SetDoubleValue(section.c_str(), key.c_str(), val);
-    }
-    for (const auto& [key, val] : m_strings) {
-        ini.SetValue(section.c_str(), key.c_str(), val.c_str());
-    }
-}
-
-void DialogueVariables::fromIni(CSimpleIniA& ini, const std::string& section) {
-    CSimpleIniA::TNamesDepend keys;
-    ini.GetAllKeys(section.c_str(), keys);
-    for (const auto& key : keys) {
-        std::string keyName = key.pItem;
-
-        bool boolVal = false;
-if (ini.GetBoolValue(section.c_str(), keyName.c_str(), boolVal)) {
-            m_bools[keyName] = boolVal;
-            continue;
-        }
-
-        long longVal = ini.GetLongValue(section.c_str(), keyName.c_str(), 0);
-        if (longVal != 0 || ini.GetValue(section.c_str(), keyName.c_str(), nullptr) != nullptr) {
-            m_ints[keyName] = static_cast<int>(longVal);
-            continue;
-        }
-
-        double doubleVal = ini.GetDoubleValue(section.c_str(), keyName.c_str(), 0.0);
-        if (doubleVal != 0.0) {
-            m_floats[keyName] = static_cast<float>(doubleVal);
-            continue;
-        }
-
-        const char* strVal = ini.GetValue(section.c_str(), keyName.c_str(), nullptr);
-        if (strVal) {
-            m_strings[keyName] = strVal;
-        }
-    }
 }
 
 // =========================================================
@@ -1690,8 +1597,8 @@ void DialogueManager::executeAction(const Action& action) {
             break;
 
         case ActionType::AddVariable:
-            m_variables.setInt(action.target, m_variables.getInt(action.target, 0) + action.intValue);
-            if (m_onSetVariable) m_onSetVariable(action.target, m_variables.getInt(action.target, 0));
+            m_variables.addInt(action.target, action.intValue);
+            if (m_onSetVariable) m_onSetVariable(action.target, static_cast<int>(m_variables.number(action.target)));
             break;
         case ActionType::SetString:
             m_variables.setString(action.target, action.strValue);

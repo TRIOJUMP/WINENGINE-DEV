@@ -23,6 +23,9 @@
 #include <cstdint>
 
 #include "win/Gameplay/InventorySystem.hpp"
+#include "win/Utils/VariableStore.hpp"
+
+namespace win { class EventBus; }
 
 namespace win::Flow {
 
@@ -45,6 +48,7 @@ struct ShopEntry {
     float restockEvery = 0.f;     // secondes (0 : pas de reapprovisionnement)
     int restockAmount = 1;
     int requiredReputation = 0;
+    std::string currency = "gold"; // monnaie d'achat et de revente (Inventory::getCurrency)
 
     nlohmann::json toJson() const;
     static ShopEntry fromJson(const nlohmann::json& j);
@@ -305,6 +309,7 @@ public:
     void update(float dt);
 
     float hour() const { return (float)m_hour; }
+    double totalHours() const { return (m_day - 1) * 24.0 + m_hour; }   // heures de jeu depuis le jour 1 a 00:00
     int day() const { return m_day; }                 // jours depuis le debut (1, 2, ...)
     int dayOfMonth() const { return (m_day - 1) % m_daysPerMonth + 1; }
     int month() const { return ((m_day - 1) / m_daysPerMonth) % m_monthsPerYear + 1; }
@@ -384,6 +389,146 @@ public:
     const Checkpoint* active() const;
     // Position de reapparition : checkpoint actif, sinon "fallback"
     sf::Vector2f respawnPosition(sf::Vector2f fallback) const;
+
+    nlohmann::json toJson() const;
+    void fromJson(const nlohmann::json& j);
+};
+
+// ============================================================================
+// WorldState : variables persistantes du monde (voir VariableStore).
+// ============================================================================
+using WorldState = win::VariableStore;   // distinct de win::AI::WorldState (planification GOAP)
+
+// Heure dans [from, to[ sur 24 h ; from > to : passe minuit.
+inline bool inHourWindow(float hour, float from, float to) {
+    return from <= to ? (hour >= from && hour < to) : (hour >= from || hour < to);
+}
+
+// Comparaison declarative sur une variable numerique (bool = 0/1, absente = 0).
+struct VarCondition {
+    enum class Op { Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual };
+    std::string key;
+    Op op = Op::GreaterEqual;
+    double value = 1.0;
+
+    bool check(const win::VariableStore& vars) const;
+};
+
+// ============================================================================
+// Schedule : planning par proprietaire (PNJ, boutique, lieu...).
+// ============================================================================
+struct ScheduleEntry {
+    std::string id;                 // unique par proprietaire (meme id = remplacement)
+    std::string owner;
+    std::string activity;           // "travail", "dort", "service_midi"...
+    std::string location;
+    float startHour = 0.f;          // [startHour, endHour[ ; peut passer minuit (22 -> 6)
+    float endHour = 24.f;
+    std::vector<int> weekDays;      // 0..6 (jour 1 = 0) ; vide = tous les jours
+    int priority = 0;               // en cas de chevauchement, la plus haute gagne
+
+    bool covers(int day, float hour) const;   // pour 22->6, weekDays designe le jour de DEBUT
+    nlohmann::json toJson() const;
+    static ScheduleEntry fromJson(const nlohmann::json& j);
+};
+
+class Schedule {
+private:
+    std::vector<ScheduleEntry> m_entries;
+    std::unordered_map<std::string, std::string> m_current;   // owner -> id de l'entree en cours
+    std::function<void(const ScheduleEntry&)> m_onStart, m_onEnd;
+
+    const ScheduleEntry* find(const std::string& owner, const std::string& id) const;
+
+public:
+    void add(const ScheduleEntry& e);
+    void remove(const std::string& owner, const std::string& id);
+    const ScheduleEntry* current(const std::string& owner, int day, float hour) const;   // nullptr si libre
+    void setOnStart(std::function<void(const ScheduleEntry&)> cb) { m_onStart = std::move(cb); }
+    void setOnEnd(std::function<void(const ScheduleEntry&)> cb) { m_onEnd = std::move(cb); }
+    void update(const GameClock& clock);      // signale les changements d'activite
+
+    nlohmann::json toJson() const;
+    void fromJson(const nlohmann::json& j);   // recharge sans redeclencher onStart
+};
+
+// ============================================================================
+// EventDirector : evenements conditionnels et/ou aleatoires, rythmes par l'heure du jeu.
+// ============================================================================
+struct DirectedEvent {
+    std::string id;
+    float chance = 1.f;                   // probabilite a chaque evaluation
+    float weight = 1.f;                   // poids dans un groupe
+    std::string group;                    // non vide : un seul evenement du groupe par evaluation
+    float cooldownHours = 0.f;
+    int maxTimes = 0;                     // 0 : illimite
+    int minDay = 1;
+    float fromHour = 0.f, toHour = 24.f;  // peut passer minuit
+    std::vector<VarCondition> conditions; // toutes doivent etre vraies
+    std::function<bool()> condition;      // condition libre
+    std::function<void()> action;
+};
+
+// Publie sur l'EventBus a chaque declenchement :
+//   bus.subscribe<win::GenericEvent<win::Flow::FlowEventTriggered>>(...)
+struct FlowEventTriggered { std::string id; };
+
+class EventDirector {
+private:
+    struct Runtime { int times = 0; double lastFired = -1.0e18; };
+
+    std::vector<DirectedEvent> m_events;
+    std::unordered_map<std::string, Runtime> m_runtime;
+    std::function<void(const std::string&)> m_onTriggered;
+    win::EventBus* m_bus = nullptr;
+    std::mt19937 m_rng{std::random_device{}()};
+    double m_interval = 1.0;              // heures de jeu entre deux evaluations
+    double m_lastSlot = -1.0e18;
+
+    bool eligible(const DirectedEvent& e, double now, const win::VariableStore& vars) const;
+
+public:
+    void add(const DirectedEvent& e);
+    void remove(const std::string& id);
+    void setInterval(double gameHours) { m_interval = gameHours > 0.01 ? gameHours : 0.01; }
+    void setSeed(unsigned seed) { m_rng.seed(seed); }
+    void setEventBus(win::EventBus& bus) { m_bus = &bus; }
+    void setOnTriggered(std::function<void(const std::string&)> cb) { m_onTriggered = std::move(cb); }
+
+    // now = GameClock::totalHours(). Au plus une evaluation par intervalle (pas de rattrapage).
+    void update(double now, const win::VariableStore& vars);
+    bool trigger(const std::string& id, double now);   // force, sans verifier les conditions
+    int timesTriggered(const std::string& id) const;
+
+    nlohmann::json toJson() const;        // historique seulement ; les definitions restent dans le code
+    void fromJson(const nlohmann::json& j);
+};
+
+// ============================================================================
+// RelationshipGraph : valeurs orientees entre entites ("chef" -> "client" : "confiance").
+// ============================================================================
+class RelationshipGraph {
+public:
+    using ChangedFn = std::function<void(const std::string& from, const std::string& to,
+                                         const std::string& kind, float oldValue, float newValue)>;
+
+private:
+    std::unordered_map<std::string,
+        std::unordered_map<std::string, std::unordered_map<std::string, float>>> m_edges;
+    float m_min = -100.f, m_max = 100.f;
+    ChangedFn m_onChanged;
+
+public:
+    void setLimits(float minValue, float maxValue);
+    void setOnChanged(ChangedFn cb) { m_onChanged = std::move(cb); }
+    float get(const std::string& from, const std::string& to, const std::string& kind, float fallback = 0.f) const;
+    void set(const std::string& from, const std::string& to, const std::string& kind, float value);
+    float modify(const std::string& from, const std::string& to, const std::string& kind, float delta);
+    void modifyMutual(const std::string& a, const std::string& b, const std::string& kind, float delta);
+    // Entites envers lesquelles "from" a une valeur >= minValue, triees de la plus haute a la plus basse.
+    std::vector<std::string> related(const std::string& from, const std::string& kind, float minValue) const;
+    void removeEntity(const std::string& id);
+    void clear() { m_edges.clear(); }
 
     nlohmann::json toJson() const;
     void fromJson(const nlohmann::json& j);

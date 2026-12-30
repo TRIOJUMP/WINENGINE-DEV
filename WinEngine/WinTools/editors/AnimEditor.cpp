@@ -128,12 +128,21 @@ void AnimEditor::createEmpty() {
     m_sheetTexture.reset();
     m_remappedTexture.reset();
     m_hasSheetImage = false;
+    m_sheetComposed = false;
+    m_pipette = false;
     m_sheetImage = sf::Image{};
     m_cutter = win::SpriteSheetCutter{};
     m_cutterConfig = win::SpriteSheetCutterConfig{};
     m_cutterPreviewFrames.clear();
     m_showCutterPreview = false;
     m_cutterModeIdx = 0;
+    m_imageGallery.clear();
+    m_activeImageIdx = -1;
+    m_clips.clear();
+    m_clips.push_back(m_clip);
+    m_activeClipIdx = 0;
+    copyTextBuf(m_newClipNameBuf, "clip_2");
+    resetCutterView();
     m_palettes.clear();
     m_activePalette = -1;
     m_sourcePaletteColors.clear();
@@ -156,7 +165,7 @@ void AnimEditor::createEmpty() {
     m_historyTransactionModified = false;
     resetWorkspaceView();
     m_error.clear();
-    m_status = "Nouvelle animation vide. Chargez une spritesheet ou ajoutez des frames.";
+    m_status = "Nouvelle animation vide. Chargez des images (Galerie) ou ajoutez des frames.";
     rebuildPreviewAnimation();
 }
 
@@ -221,6 +230,7 @@ bool AnimEditor::loadFile(const std::filesystem::path& path, std::string* error)
             m_sheetImage = texture->copyToImage();
             m_hasSheetImage = true;
             m_sheetTexture = std::move(texture);
+            m_activeImageIdx = registerImageInGallery(m_sheetPath, m_sheetImage, m_sheetTexture, false);
             m_cutter.loadFromTexture(*m_sheetTexture);
             extractPaletteFromSheet(true);
         } else {
@@ -230,6 +240,10 @@ bool AnimEditor::loadFile(const std::filesystem::path& path, std::string* error)
         m_error = "The clip does not specify a sprite sheet.";
     }
 
+    m_clips.clear();
+    m_clips.push_back(m_clip);
+    m_activeClipIdx = 0;
+    resetCutterView();
     rebuildPreviewAnimation();
     return true;
 }
@@ -272,9 +286,12 @@ bool AnimEditor::loadSpriteSheet(const std::filesystem::path& path, std::string*
     m_clip.sheet = m_sheetPath.u8string();
     m_sheetImage = std::move(img);
     m_hasSheetImage = true;
+    m_sheetComposed = false;
     m_sheetTexture = std::move(texture);
+    m_activeImageIdx = registerImageInGallery(m_sheetPath, m_sheetImage, m_sheetTexture, false);
     m_remappedTexture.reset();
     m_dirty = true;
+    syncActiveClipToList();
 
     m_cutter.loadFromTexture(*m_sheetTexture);
     if (m_cutterConfig.frameWidth <= 0 || m_cutterConfig.frameHeight <= 0) {
@@ -289,10 +306,12 @@ bool AnimEditor::loadSpriteSheet(const std::filesystem::path& path, std::string*
         runCutterPreview();
     }
     m_error.clear();
-    m_status = "Image chargée : " + path.filename().u8string() +
-               "  |  Palette extraite (" + std::to_string(m_sourcePaletteColors.size()) + " couleurs).";
+    m_status = "Ajoutée à la galerie : " + path.filename().u8string() +
+               " (" + std::to_string(m_imageGallery.size()) + " image(s)) | Palette : " +
+               std::to_string(m_sourcePaletteColors.size()) + " couleurs.";
     rebuildPreviewAnimation();
     resetWorkspaceView();
+    resetCutterView();
     return true;
 }
 
@@ -314,6 +333,12 @@ bool AnimEditor::appendImagesAsFrames(
             m_error = "Impossible de lire l'image : " + p.u8string();
             if (error) *error = m_error;
             return false;
+        }
+        auto tex = std::make_shared<sf::Texture>();
+        if (tex->loadFromImage(img)) {
+            std::error_code ec;
+            const auto absPath = std::filesystem::absolute(p, ec);
+            registerImageInGallery(ec ? p : absPath, img, tex, false);
         }
         newImages.push_back(std::move(img));
     }
@@ -368,6 +393,10 @@ bool AnimEditor::appendImagesAsFrames(
 
     m_sheetImage = std::move(packed);
     m_hasSheetImage = true;
+    m_sheetComposed = true;
+    // La feuille assemblée n'existe pas encore sur disque : l'ancienne ne contient pas ces images.
+    m_sheetPath.clear();
+    m_clip.sheet.clear();
     m_sheetTexture = std::move(texture);
     m_remappedTexture.reset();
     m_cutter.loadFromTexture(*m_sheetTexture);
@@ -435,6 +464,16 @@ bool AnimEditor::saveFile(std::string* error) {
             *error = m_error;
         }
         return false;
+    }
+    if (m_sheetPath.empty() && m_hasSheetImage) {
+        const auto autoSheet = m_clipPath.parent_path() / (m_clipPath.stem().u8string() + "_sheet.png");
+        if (!m_sheetImage.saveToFile(autoSheet.string())) {
+            m_error = "Impossible d'écrire la spritesheet : " + autoSheet.u8string();
+            if (error) *error = m_error;
+            return false;
+        }
+        m_sheetPath = autoSheet;
+        m_clip.sheet = autoSheet.filename().u8string();
     }
     if (!win::SaveAnimClip(m_clipPath.u8string(), m_clip, error)) {
         m_error = error ? *error : "Could not save the animation clip.";
@@ -523,6 +562,11 @@ void AnimEditor::handleEvent(const sf::Event& event) {
         if (!ImGui::GetIO().WantTextInput) {
             redo();
         }
+        return;
+    }
+    if (key->code == sf::Keyboard::Key::Home && !ImGui::GetIO().WantTextInput) {
+        if (m_showCutterPreview) resetCutterView();
+        else resetWorkspaceView();
     }
 }
 
@@ -595,37 +639,59 @@ void AnimEditor::markHistoryTransactionChanged() {
     m_historyTransactionModified = true;
 }
 
-void AnimEditor::finishHistoryTransaction() {
+void AnimEditor::finishHistoryTransaction(const char* label) {
     if (m_historyTransaction && m_historyTransactionModified) {
-        m_history.pushUndo(*m_historyTransaction);
+        m_history.push(*m_historyTransaction, label ? label : "Edition");
     }
     m_historyTransaction.reset();
     m_historyTransactionModified = false;
 }
 
-void AnimEditor::recordUndoBeforeChange() {
+void AnimEditor::recordUndoBeforeChange(const char* label) {
     if (m_historyTransaction) {
         markHistoryTransactionChanged();
     } else {
-        m_history.pushUndo(captureSnapshot());
+        m_history.push(captureSnapshot(), label ? label : "Modification");
     }
 }
 
 void AnimEditor::undo() {
     finishWorkspaceDrag();
-    finishHistoryTransaction();
+    finishHistoryTransaction("Edition");
     EditorSnapshot restored;
     if (m_history.undo(captureSnapshot(), restored)) {
         applySnapshot(restored);
+        m_status = "Action annulée.";
     }
 }
 
 void AnimEditor::redo() {
     finishWorkspaceDrag();
-    finishHistoryTransaction();
+    finishHistoryTransaction("Edition");
     EditorSnapshot restored;
     if (m_history.redo(captureSnapshot(), restored)) {
         applySnapshot(restored);
+        m_status = "Action rétablie.";
+    }
+}
+
+void AnimEditor::jumpToUndo(std::size_t idx) {
+    finishWorkspaceDrag();
+    finishHistoryTransaction("Edition");
+    EditorSnapshot restored;
+    if (m_history.jumpToUndo(idx, captureSnapshot(), restored)) {
+        applySnapshot(restored);
+        m_status = "Retour à l'étape sélectionnée.";
+    }
+}
+
+void AnimEditor::jumpToRedo(std::size_t idx) {
+    finishWorkspaceDrag();
+    finishHistoryTransaction("Edition");
+    EditorSnapshot restored;
+    if (m_history.jumpToRedo(idx, captureSnapshot(), restored)) {
+        applySnapshot(restored);
+        m_status = "Étape rétablie.";
     }
 }
 
@@ -634,7 +700,10 @@ void AnimEditor::finishWorkspaceDrag() {
         (m_workspaceDrag == WorkspaceDrag::MoveSprite ||
          m_workspaceDrag == WorkspaceDrag::MoveBox ||
          m_workspaceDrag == WorkspaceDrag::ResizeBox)) {
-        m_history.pushUndo(m_dragStartSnapshot);
+        const char* dragLabel = (m_workspaceDrag == WorkspaceDrag::MoveSprite)
+            ? "Déplacement sprite"
+            : (m_workspaceDrag == WorkspaceDrag::ResizeBox ? "Redimensionnement box" : "Déplacement box");
+        m_history.push(m_dragStartSnapshot, dragLabel);
     }
     m_workspaceDrag = WorkspaceDrag::None;
     m_dragButton = -1;
@@ -657,7 +726,160 @@ void AnimEditor::resetWorkspaceView() {
     };
 }
 
+void AnimEditor::resetCutterView() {
+    m_cutterZoom = 1.f;
+    m_cutterPan = {0.f, 0.f};
+    m_cutterPanning = false;
+    m_cutterPanButton = -1;
+}
+
+int AnimEditor::registerImageInGallery(const std::filesystem::path& path,
+                                       const sf::Image& image,
+                                       std::shared_ptr<sf::Texture> texture,
+                                       bool composed) {
+    if (!texture) return -1;
+    std::error_code ec;
+    const auto normalized = path.empty() ? path : std::filesystem::absolute(path, ec);
+    const auto& finalPath = (path.empty() || ec) ? path : normalized;
+    if (!finalPath.empty()) {
+        for (std::size_t i = 0; i < m_imageGallery.size(); ++i) {
+            if (m_imageGallery[i].path == finalPath) {
+                m_imageGallery[i].image = image;
+                m_imageGallery[i].texture = std::move(texture);
+                m_imageGallery[i].composed = composed;
+                return static_cast<int>(i);
+            }
+        }
+    }
+    LoadedImageAsset asset;
+    asset.name = finalPath.empty()
+        ? ("Image_" + std::to_string(m_imageGallery.size() + 1))
+        : finalPath.filename().u8string();
+    asset.path = finalPath;
+    asset.image = image;
+    asset.texture = std::move(texture);
+    asset.composed = composed;
+    m_imageGallery.push_back(std::move(asset));
+    return static_cast<int>(m_imageGallery.size()) - 1;
+}
+
+bool AnimEditor::activateGalleryImage(int index, bool openInCutter) {
+    if (index < 0 || index >= static_cast<int>(m_imageGallery.size())) return false;
+    const auto& asset = m_imageGallery[static_cast<std::size_t>(index)];
+    if (!asset.texture) return false;
+    m_activeImageIdx = index;
+    m_sheetPath = asset.path;
+    m_clip.sheet = asset.path.u8string();
+    m_sheetImage = asset.image;
+    m_hasSheetImage = true;
+    m_sheetComposed = asset.composed;
+    m_sheetTexture = asset.texture;
+    m_remappedTexture.reset();
+    m_cutter.loadFromTexture(*m_sheetTexture);
+    m_cutterPreviewFrames.clear();
+    extractPaletteFromSheet(true);
+    if (openInCutter) {
+        m_showCutterPreview = true;
+        m_onCutterTab = true;
+        runCutterPreview();
+        resetCutterView();
+    } else {
+        m_showCutterPreview = false;
+        resetWorkspaceView();
+    }
+    syncActiveClipToList();
+    rebuildPreviewAnimation();
+    m_status = "Image active : " + asset.name;
+    return true;
+}
+
+void AnimEditor::syncActiveClipToList() {
+    if (!m_hasClip) return;
+    if (m_clips.empty()) {
+        m_clips.push_back(m_clip);
+        m_activeClipIdx = 0;
+        return;
+    }
+    m_activeClipIdx = std::clamp(m_activeClipIdx, 0, static_cast<int>(m_clips.size()) - 1);
+    m_clips[static_cast<std::size_t>(m_activeClipIdx)] = m_clip;
+}
+
+void AnimEditor::switchProjectClip(int index) {
+    if (index < 0 || index >= static_cast<int>(m_clips.size())) return;
+    if (index == m_activeClipIdx) return;
+    syncActiveClipToList();
+    m_activeClipIdx = index;
+    m_clip = m_clips[static_cast<std::size_t>(index)];
+    copyTextBuf(m_clipNameBuf, m_clip.name);
+    m_selectedFrame = m_clip.frames.empty() ? -1 : 0;
+    m_selectedBox = -1;
+    m_playing = false;
+    m_showCutterPreview = false;
+
+    if (!m_clip.sheet.empty()) {
+        const auto target = std::filesystem::u8path(m_clip.sheet);
+        int found = -1;
+        for (std::size_t i = 0; i < m_imageGallery.size(); ++i) {
+            if (m_imageGallery[i].path == target) {
+                found = static_cast<int>(i);
+                break;
+            }
+        }
+        if (found >= 0) {
+            activateGalleryImage(found, false);
+        } else {
+            sf::Image img;
+            if (img.loadFromFile(target.string())) {
+                auto tex = std::make_shared<sf::Texture>();
+                if (tex->loadFromImage(img)) {
+                    const int idx = registerImageInGallery(target, img, tex, false);
+                    activateGalleryImage(idx, false);
+                }
+            }
+        }
+    }
+    rebuildPreviewAnimation();
+    resetWorkspaceView();
+    m_status = "Clip actif : " + m_clip.name;
+}
+
+void AnimEditor::addProjectClip(const std::string& name, bool duplicateCurrent) {
+    syncActiveClipToList();
+    win::AnimClip next;
+    if (duplicateCurrent && m_hasClip) {
+        next = m_clip;
+    } else {
+        next.version = 1;
+        next.loop = true;
+        next.sheet = m_clip.sheet;
+    }
+    next.name = name.empty() ? ("clip_" + std::to_string(m_clips.size() + 1)) : name;
+    m_clips.push_back(std::move(next));
+    switchProjectClip(static_cast<int>(m_clips.size()) - 1);
+    m_dirty = true;
+    m_status = duplicateCurrent
+        ? ("Clip dupliqué : " + m_clip.name)
+        : ("Nouveau clip créé : " + m_clip.name);
+}
+
+void AnimEditor::removeProjectClip(int index) {
+    if (m_clips.size() <= 1 || index < 0 || index >= static_cast<int>(m_clips.size())) return;
+    m_clips.erase(m_clips.begin() + index);
+    m_activeClipIdx = std::clamp(m_activeClipIdx >= index ? m_activeClipIdx - 1 : m_activeClipIdx,
+                                 0, static_cast<int>(m_clips.size()) - 1);
+    m_clip = m_clips[static_cast<std::size_t>(m_activeClipIdx)];
+    copyTextBuf(m_clipNameBuf, m_clip.name);
+    m_selectedFrame = m_clip.frames.empty() ? -1 : 0;
+    m_selectedBox = -1;
+    m_dirty = true;
+    rebuildPreviewAnimation();
+    resetWorkspaceView();
+    m_status = "Clip supprimé. Actif : " + m_clip.name;
+}
+
 void AnimEditor::update(float dt) {
+    m_cutterClock += std::max(0.f, dt);
+    updateCutterAutoPreview();
     if (!m_playing || dt <= 0.f) {
         return;
     }
@@ -720,6 +942,33 @@ void AnimEditor::extractPaletteFromSheet(bool createOrReplaceDefault) {
     m_palettePreviewDirty = true;
 }
 
+void AnimEditor::pickPaletteColor(sf::Vector2f world, const win::AnimFrame& frame) {
+    const auto pixel = detail::spritePixelAt(world, frame);
+    if (!pixel || !m_hasSheetImage || pixel->x >= m_sheetImage.getSize().x ||
+        pixel->y >= m_sheetImage.getSize().y || m_activePalette < 0 ||
+        m_activePalette >= static_cast<int>(m_palettes.size())) {
+        m_status = "Pipette : cliquez sur le sprite.";
+        return;
+    }
+    const sf::Color color = m_sheetImage.getPixel(*pixel);
+    if (color.a == 0) {
+        m_status = "Pipette : pixel transparent.";
+        return;
+    }
+    const auto& pal = m_palettes[static_cast<std::size_t>(m_activePalette)];
+    const auto& sources = pal.sourceColors.empty() ? pal.colors : pal.sourceColors;
+    for (std::size_t i = 0; i < sources.size() && i < pal.colors.size(); ++i) {
+        if (sources[i] == color) {
+            m_selectedColorIdx = static_cast<int>(i);
+            m_swapColorIdx = -1;
+            m_pipette = false;
+            m_status = "Pipette : entrée #" + std::to_string(i) + " sélectionnée.";
+            return;
+        }
+    }
+    m_status = "Pipette : cette couleur n'est pas dans la palette (256 couleurs maximum).";
+}
+
 void AnimEditor::rebuildRemappedTextureIfNeeded() {
     if (!m_palettePreviewEnabled || !m_hasSheetImage ||
         m_activePalette < 0 || m_activePalette >= static_cast<int>(m_palettes.size())) {
@@ -766,6 +1015,38 @@ std::shared_ptr<sf::Texture> AnimEditor::activePreviewTexture() {
     return m_sheetTexture;
 }
 
+std::string AnimEditor::cutterSignature() const {
+    const auto& c = m_cutterConfig;
+    std::string s;
+    const auto add = [&s](long long v) { s += std::to_string(v); s += ';'; };
+    add(m_cutterModeIdx);
+    for (int v : {c.frameWidth, c.frameHeight, c.rows, c.cols, c.margin, c.padding,
+                  c.offsetX, c.offsetY, c.tolerance, c.minFrameSize, static_cast<int>(c.alphaThreshold),
+                  static_cast<int>(c.cutColor.r), static_cast<int>(c.cutColor.g), static_cast<int>(c.cutColor.b)}) add(v);
+    for (bool v : {c.autoDetectByColor, c.autoDetectByAlpha, c.removeEmptyFrames, c.sortByPosition}) add(v);
+    add(static_cast<long long>(reinterpret_cast<std::uintptr_t>(m_sheetTexture.get())));
+    s += m_sheetPath.u8string();
+    return s;
+}
+
+void AnimEditor::updateCutterAutoPreview() {
+    if (!m_sheetTexture || (m_sheetComposed && !m_clip.frames.empty())) return;
+    const std::string sheet = m_sheetPath.u8string();
+    const bool newSheet = sheet != m_cutterSheetSignature;
+    if (newSheet) {
+        m_cutterSheetSignature = sheet;
+        m_cutterAutoSuspended = false;
+        m_cutterLastCost = 0.0;
+    }
+    const std::string signature = cutterSignature();
+    if (m_cutterAutoSuspended) return;
+    if (!m_cutterAuto.observe(signature, m_cutterClock)) return;
+    // Le chargement d'une image décide lui-même d'afficher l'aperçu ; un réglage modifié l'affiche.
+    const bool keepHidden = !m_showCutterPreview && m_cutterPreviewFrames.empty();
+    runCutterPreview();
+    if (keepHidden) m_showCutterPreview = false;
+}
+
 void AnimEditor::runCutterPreview() {
     if (!m_sheetTexture) {
         m_cutterPreviewFrames.clear();
@@ -775,14 +1056,21 @@ void AnimEditor::runCutterPreview() {
     m_cutterConfig.mode = static_cast<win::SpriteSheetCutterConfig::CutMode>(
         std::clamp(m_cutterModeIdx, 0, 4));
     m_cutter.setConfig(m_cutterConfig);
+    sf::Clock timer;
     m_cutter.cut();
+    m_cutterLastCost = timer.getElapsedTime().asSeconds();
+    // Au-delà de 250 ms, l'aperçu automatique figerait l'interface à chaque réglage.
+    m_cutterAutoSuspended = m_cutterLastCost > 0.25;
+    m_cutterAuto.markDone(cutterSignature());
+    m_cutterSheetSignature = m_sheetPath.u8string();
     m_cutterPreviewFrames = m_cutter.getFrames();
     m_showCutterPreview = true;
     m_status = "Cutter : " + std::to_string(m_cutterPreviewFrames.size()) + " frame(s) détectée(s).";
 }
 
 void AnimEditor::applyCutterFrames() {
-    if (m_cutterPreviewFrames.empty()) {
+    // Un réglage pas encore recalculé ne doit pas appliquer l'ancien découpage.
+    if (m_cutterPreviewFrames.empty() || m_cutterAuto.pending() || m_cutterAutoSuspended) {
         runCutterPreview();
     }
     if (m_cutterPreviewFrames.empty()) {
@@ -790,7 +1078,9 @@ void AnimEditor::applyCutterFrames() {
         return;
     }
     recordUndoBeforeChange();
+    std::vector<win::AnimFrame> previous;
     if (!m_cutterAppendMode) {
+        previous = std::move(m_clip.frames);
         m_clip.frames.clear();
     }
     const int firstIdx = static_cast<int>(m_clip.frames.size());
@@ -805,6 +1095,7 @@ void AnimEditor::applyCutterFrames() {
         fr.pivotY = 1.f;
         m_clip.frames.push_back(std::move(fr));
     }
+    if (!previous.empty()) detail::keepFrameData(m_clip.frames, previous);
     m_selectedFrame = firstIdx;
     m_selectedBox = -1;
     m_showCutterPreview = false;
@@ -860,14 +1151,24 @@ bool AnimEditor::frameFitsSheet(const win::AnimFrame& frame) const {
 void AnimEditor::renderCutterSheetOverlay(sf::RenderWindow& window, const sf::FloatRect& canvas) {
     const auto tex = activePreviewTexture();
     const sf::Vector2u ws = window.getSize();
-    sf::View view;
+    const ImGuiIO& io = ImGui::GetIO();
+    const float sx = std::max(0.01f, static_cast<float>(ws.x) / std::max(1.f, io.DisplaySize.x));
+    const float sy = std::max(0.01f, static_cast<float>(ws.y) / std::max(1.f, io.DisplaySize.y));
     const sf::Vector2f sheetSize = tex
         ? sf::Vector2f(static_cast<float>(tex->getSize().x), static_cast<float>(tex->getSize().y))
         : sf::Vector2f(256.f, 256.f);
     const float fitX = canvas.size.x * 0.85f / std::max(1.f, sheetSize.x);
     const float fitY = canvas.size.y * 0.85f / std::max(1.f, sheetSize.y);
-    const float scale = std::max(0.05f, std::min(fitX, fitY));
-    view.setCenter({sheetSize.x * 0.5f, sheetSize.y * 0.5f});
+    const float baseScale = std::max(0.05f, std::min(fitX, fitY));
+    const float scale = std::max(0.05f, baseScale * m_cutterZoom);
+    m_cutterScale = scale / sx;
+    m_cutterCenter = {
+        (canvas.position.x + canvas.size.x * 0.5f) / sx,
+        (canvas.position.y + canvas.size.y * 0.5f) / sy
+    };
+
+    sf::View view;
+    view.setCenter({sheetSize.x * 0.5f - m_cutterPan.x, sheetSize.y * 0.5f - m_cutterPan.y});
     view.setSize({canvas.size.x / scale, canvas.size.y / scale});
     view.setViewport(sf::FloatRect(
         {canvas.position.x / static_cast<float>(ws.x),
@@ -877,7 +1178,7 @@ void AnimEditor::renderCutterSheetOverlay(sf::RenderWindow& window, const sf::Fl
 
     const sf::View prev = window.getView();
     window.setView(view);
-    drawAdaptiveViewportGrid(window, view, canvas, 16.f, true);
+    drawAdaptiveViewportGrid(window, view, canvas, m_snapEnabled ? static_cast<float>(m_snapStep) : 16.f, true);
 
     if (tex) {
         sf::Sprite sp(*tex);
@@ -895,9 +1196,9 @@ void AnimEditor::renderCutterSheetOverlay(sf::RenderWindow& window, const sf::Fl
         const auto& r = m_cutterPreviewFrames[i].rect;
         sf::RectangleShape box({static_cast<float>(r.size.x), static_cast<float>(r.size.y)});
         box.setPosition({static_cast<float>(r.position.x), static_cast<float>(r.position.y)});
-        box.setFillColor(sf::Color(90, 225, 140, 28));
+        box.setFillColor(sf::Color(60, 220, 145, 28));
         box.setOutlineThickness(1.4f / scale);
-        box.setOutlineColor(sf::Color(90, 235, 145, 230));
+        box.setOutlineColor(sf::Color(60, 225, 150, 230));
         window.draw(box);
     }
 
@@ -936,10 +1237,18 @@ void AnimEditor::renderPreview(sf::RenderWindow& window) {
     const auto drawTex = activePreviewTexture();
     if (!m_hasClip || !drawTex || m_selectedFrame < 0 ||
         m_selectedFrame >= static_cast<int>(m_clip.frames.size())) {
+        const float workspaceWidth = std::max(1.f, displayWidth - EditorPanelWidth);
+        const float baseScale = 2.f;
+        m_workspaceScale = baseScale * m_workspaceZoom;
+        m_workspaceCenter = {
+            (panelPixelX + previewPixelWidth * 0.5f) / framebufferScaleX,
+            (topPixel + previewPixelHeight * 0.5f) / framebufferScaleY
+        };
         sf::View emptyView;
-        emptyView.setCenter({0.f, -32.f});
-        emptyView.setSize({previewPixelWidth / (2.f * framebufferScaleX),
-                           previewPixelHeight / (2.f * framebufferScaleY)});
+        emptyView.setCenter({-m_workspacePan.x, -32.f - m_workspacePan.y});
+        emptyView.setSize({previewPixelWidth / (m_workspaceScale * framebufferScaleX),
+                           previewPixelHeight / (m_workspaceScale * framebufferScaleY)});
+        (void)workspaceWidth;
         emptyView.setViewport(sf::FloatRect(
             {panelPixelX / static_cast<float>(windowSize.x),
              topPixel / static_cast<float>(windowSize.y)},
@@ -947,7 +1256,14 @@ void AnimEditor::renderPreview(sf::RenderWindow& window) {
              previewPixelHeight / static_cast<float>(windowSize.y)}));
         const sf::View previousView = window.getView();
         window.setView(emptyView);
-        drawAdaptiveViewportGrid(window, emptyView, canvasRect, 16.f, true);
+        drawAdaptiveViewportGrid(window, emptyView, canvasRect, m_snapEnabled ? static_cast<float>(m_snapStep) : 16.f, true);
+        if (drawTex) {
+            sf::Sprite sp(*drawTex);
+            const auto sz = drawTex->getSize();
+            sp.setOrigin({static_cast<float>(sz.x) * 0.5f, static_cast<float>(sz.y)});
+            sp.setPosition({0.f, 0.f});
+            window.draw(sp);
+        }
         window.setView(previousView);
         drawViewportOriginLabels(window, emptyView, canvasRect, true);
         return;
@@ -960,9 +1276,10 @@ void AnimEditor::renderPreview(sf::RenderWindow& window) {
     }
 
     const float workspaceWidth = std::max(1.f, displayWidth - EditorPanelWidth);
+    const sf::Vector2f extent = detail::clipFrameExtent(m_clip);
     const float fitScale = std::min(
-        workspaceWidth * WorkspaceFitFraction / static_cast<float>(frame.w),
-        canvasHeight * WorkspaceFitFraction / static_cast<float>(frame.h));
+        workspaceWidth * WorkspaceFitFraction / extent.x,
+        canvasHeight * WorkspaceFitFraction / extent.y);
     m_workspaceScale = std::max(0.01f, fitScale) * m_workspaceZoom;
     m_workspaceCenter = {
         (panelPixelX + previewPixelWidth * 0.5f) / framebufferScaleX,
@@ -987,6 +1304,20 @@ void AnimEditor::renderPreview(sf::RenderWindow& window) {
 
     const float baseGrid = m_snapEnabled ? static_cast<float>(m_snapStep) : 1.f;
     drawAdaptiveViewportGrid(window, previewView, canvasRect, baseGrid, true);
+
+    if (m_onionEnabled) {
+        for (const auto& ghost : detail::onionSkinFrames(
+                 m_selectedFrame, static_cast<int>(m_clip.frames.size()),
+                 m_onionBefore, m_onionAfter, m_onionLoop)) {
+            const win::AnimFrame& other = m_clip.frames[static_cast<std::size_t>(ghost.index)];
+            if (!frameFitsSheet(other)) continue;
+            sf::Sprite shadow(*drawTex);
+            shadow.setTextureRect(sf::IntRect({other.x, other.y}, {other.w, other.h}));
+            shadow.setOrigin({other.pivotX * other.w, other.pivotY * other.h});
+            shadow.setColor(detail::onionSkinColor(ghost.offset, m_onionOpacity));
+            window.draw(shadow);
+        }
+    }
 
     sf::Sprite sprite(*drawTex);
     sprite.setTextureRect(sf::IntRect({frame.x, frame.y}, {frame.w, frame.h}));
@@ -1049,23 +1380,73 @@ void AnimEditor::renderPreview(sf::RenderWindow& window) {
 }
 
 void AnimEditor::updateWorkspaceInteraction() {
-    if (!m_hasClip || m_selectedFrame < 0 ||
-        m_selectedFrame >= static_cast<int>(m_clip.frames.size())) {
-        finishWorkspaceDrag();
-        return;
-    }
-
     const ImGuiIO& io = ImGui::GetIO();
     const ImVec2 mouse = io.MousePos;
     const ImVec2 workspaceMin(EditorPanelWidth, effectiveTopInset());
     const ImVec2 workspaceMax(io.DisplaySize.x, io.DisplaySize.y);
-    const bool hovered =
-        !m_showCutterPreview &&
+    const bool overCanvas =
+        std::isfinite(mouse.x) && std::isfinite(mouse.y) &&
         ImGui::IsMouseHoveringRect(workspaceMin, workspaceMax, false);
-    win::AnimFrame& frame = m_clip.frames[static_cast<std::size_t>(m_selectedFrame)];
+
+    // 1) Navigation autonome dans l'aperçu Cutter (pan clic gauche/droit/molette + zoom sous curseur)
+    if (m_showCutterPreview) {
+        finishWorkspaceDrag();
+        if (m_cutterPanning) {
+            if (m_cutterPanButton < 0 || !ImGui::IsMouseDown(m_cutterPanButton)) {
+                m_cutterPanning = false;
+                m_cutterPanButton = -1;
+            } else {
+                const float safeScale = std::max(0.01f, m_cutterScale);
+                m_cutterPan = {
+                    m_cutterPanStart.x + (mouse.x - m_cutterPanStartMouse.x) / safeScale,
+                    m_cutterPanStart.y + (mouse.y - m_cutterPanStartMouse.y) / safeScale
+                };
+            }
+            return;
+        }
+        if (!overCanvas || io.WantCaptureMouse) return;
+        if (io.MouseWheel != 0.f) {
+            const float safeScale = std::max(0.01f, m_cutterScale);
+            const float baseScale = safeScale / std::max(0.01f, m_cutterZoom);
+            const sf::Vector2f sheetSize = m_sheetTexture
+                ? sf::Vector2f(static_cast<float>(m_sheetTexture->getSize().x),
+                               static_cast<float>(m_sheetTexture->getSize().y))
+                : sf::Vector2f(256.f, 256.f);
+            const sf::Vector2f oldCenter = {sheetSize.x * 0.5f - m_cutterPan.x,
+                                            sheetSize.y * 0.5f - m_cutterPan.y};
+            const sf::Vector2f anchor = {
+                oldCenter.x + (mouse.x - m_cutterCenter.x) / safeScale,
+                oldCenter.y + (mouse.y - m_cutterCenter.y) / safeScale
+            };
+            const float nextZoom = std::clamp(
+                m_cutterZoom * std::pow(1.15f, io.MouseWheel), 0.1f, 20.f);
+            const float nextScale = std::max(0.01f, baseScale * nextZoom);
+            const sf::Vector2f newCenter = {
+                anchor.x - (mouse.x - m_cutterCenter.x) / nextScale,
+                anchor.y - (mouse.y - m_cutterCenter.y) / nextScale
+            };
+            m_cutterZoom = nextZoom;
+            m_cutterPan = sheetSize * 0.5f - newCenter;
+            return;
+        }
+        for (int btn : {ImGuiMouseButton_Middle, ImGuiMouseButton_Right, ImGuiMouseButton_Left}) {
+            if (ImGui::IsMouseClicked(btn)) {
+                m_cutterPanning = true;
+                m_cutterPanButton = btn;
+                m_cutterPanStartMouse = {mouse.x, mouse.y};
+                m_cutterPanStart = m_cutterPan;
+                return;
+            }
+        }
+        return;
+    }
+
+    // 2) Vue sans frame sélectionnée : pan/zoom toujours actifs !
+    const bool hasValidFrame = m_hasClip && m_selectedFrame >= 0 &&
+                               m_selectedFrame < static_cast<int>(m_clip.frames.size());
 
     if (m_workspaceDrag != WorkspaceDrag::None) {
-        if (!ImGui::IsMouseDown(m_dragButton)) {
+        if (m_dragButton < 0 || !ImGui::IsMouseDown(m_dragButton)) {
             finishWorkspaceDrag();
             return;
         }
@@ -1081,6 +1462,11 @@ void AnimEditor::updateWorkspaceInteraction() {
             };
             break;
         case WorkspaceDrag::MoveSprite: {
+            if (!hasValidFrame) {
+                finishWorkspaceDrag();
+                return;
+            }
+            win::AnimFrame& frame = m_clip.frames[static_cast<std::size_t>(m_selectedFrame)];
             const int startFrame = m_dragStartSnapshot.selectedFrame;
             if (startFrame < 0 ||
                 startFrame >= static_cast<int>(m_dragStartSnapshot.clip.frames.size())) {
@@ -1106,6 +1492,11 @@ void AnimEditor::updateWorkspaceInteraction() {
         }
         case WorkspaceDrag::MoveBox:
         case WorkspaceDrag::ResizeBox: {
+            if (!hasValidFrame) {
+                finishWorkspaceDrag();
+                return;
+            }
+            win::AnimFrame& frame = m_clip.frames[static_cast<std::size_t>(m_selectedFrame)];
             if (m_dragBox < 0 || m_dragBox >= static_cast<int>(frame.boxes.size())) {
                 finishWorkspaceDrag();
                 return;
@@ -1129,12 +1520,12 @@ void AnimEditor::updateWorkspaceInteraction() {
         return;
     }
 
-    if (!hovered || !std::isfinite(mouse.x) || !std::isfinite(mouse.y)) {
+    if (!overCanvas || io.WantCaptureMouse) {
         return;
     }
 
     if (io.MouseWheel != 0.f) {
-        const float oldScale = m_workspaceScale;
+        const float oldScale = std::max(0.01f, m_workspaceScale);
         const detail::WorkspaceTransform oldTransform{
             m_workspaceCenter, m_workspacePan, oldScale};
         const sf::Vector2f worldUnderMouse =
@@ -1142,8 +1533,8 @@ void AnimEditor::updateWorkspaceInteraction() {
         const float nextZoom = std::clamp(
             m_workspaceZoom * std::pow(1.15f, io.MouseWheel),
             MinWorkspaceZoom, MaxWorkspaceZoom);
-        const float baseScale = oldScale / m_workspaceZoom;
-        const float nextScale = baseScale * nextZoom;
+        const float baseScale = oldScale / std::max(0.01f, m_workspaceZoom);
+        const float nextScale = std::max(0.01f, baseScale * nextZoom);
         m_workspacePan = {
             (mouse.x - m_workspaceCenter.x) / nextScale - worldUnderMouse.x,
             (mouse.y - m_workspaceCenter.y) / nextScale - worldUnderMouse.y
@@ -1152,80 +1543,95 @@ void AnimEditor::updateWorkspaceInteraction() {
         return;
     }
 
-    const bool middlePan = ImGui::IsMouseClicked(ImGuiMouseButton_Middle);
-    const bool spacePan = ImGui::IsMouseClicked(ImGuiMouseButton_Left) &&
-                          ImGui::IsKeyDown(ImGuiKey_Space);
-    if (middlePan || spacePan) {
-        m_workspaceDrag = WorkspaceDrag::Pan;
-        m_dragButton = middlePan ? ImGuiMouseButton_Middle : ImGuiMouseButton_Left;
-    } else if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+    if (m_pipette && hasValidFrame && ImGui::IsMouseClicked(ImGuiMouseButton_Left) &&
+        !ImGui::IsKeyDown(ImGuiKey_Space)) {
+        win::AnimFrame& frame = m_clip.frames[static_cast<std::size_t>(m_selectedFrame)];
         const detail::WorkspaceTransform transform{
             m_workspaceCenter, m_workspacePan, m_workspaceScale};
-        const sf::Vector2f mousePosition(mouse.x, mouse.y);
-        constexpr float handleRadius = 9.f;
-        const int boxCount = static_cast<int>(frame.boxes.size());
-        const bool selectedBoxValid =
-            m_selectedBox >= 0 && m_selectedBox < boxCount;
-        for (int order = 0; order < boxCount &&
-             m_workspaceDrag == WorkspaceDrag::None; ++order) {
-            int boxIndex = boxCount - 1 - order;
-            if (selectedBoxValid) {
-                if (order == 0) {
-                    boxIndex = m_selectedBox;
-                } else if (boxIndex >= m_selectedBox) {
-                    ++boxIndex;
+        pickPaletteColor(transform.screenToWorld({mouse.x, mouse.y}), frame);
+        return;
+    }
+
+    const bool middlePan = ImGui::IsMouseClicked(ImGuiMouseButton_Middle);
+    const bool rightPan = ImGui::IsMouseClicked(ImGuiMouseButton_Right);
+    const bool spacePan = ImGui::IsMouseClicked(ImGuiMouseButton_Left) &&
+                          ImGui::IsKeyDown(ImGuiKey_Space);
+    if (middlePan || rightPan || spacePan) {
+        m_workspaceDrag = WorkspaceDrag::Pan;
+        m_dragButton = middlePan ? ImGuiMouseButton_Middle
+                                 : (rightPan ? ImGuiMouseButton_Right : ImGuiMouseButton_Left);
+    } else if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+        m_dragButton = ImGuiMouseButton_Left;
+        if (!hasValidFrame) {
+            m_workspaceDrag = WorkspaceDrag::Pan;
+        } else {
+            win::AnimFrame& frame = m_clip.frames[static_cast<std::size_t>(m_selectedFrame)];
+            const detail::WorkspaceTransform transform{
+                m_workspaceCenter, m_workspacePan, m_workspaceScale};
+            constexpr float handleRadius = 9.f;
+            const int boxCount = static_cast<int>(frame.boxes.size());
+            const bool selectedBoxValid =
+                m_selectedBox >= 0 && m_selectedBox < boxCount;
+            for (int order = 0; order < boxCount &&
+                 m_workspaceDrag == WorkspaceDrag::None; ++order) {
+                int boxIndex = boxCount - 1 - order;
+                if (selectedBoxValid) {
+                    if (order == 0) {
+                        boxIndex = m_selectedBox;
+                    } else if (boxIndex >= m_selectedBox) {
+                        ++boxIndex;
+                    }
                 }
-            }
-            const win::AnimBox& box = frame.boxes[static_cast<std::size_t>(boxIndex)];
-            const sf::Vector2f topLeft = transform.worldToScreen({
-                static_cast<float>(box.x),
-                static_cast<float>(box.y)});
-            const sf::Vector2f bottomRight = transform.worldToScreen({
-                static_cast<float>(box.x + box.w),
-                static_cast<float>(box.y + box.h)});
-            const float left = topLeft.x;
-            const float top = topLeft.y;
-            const float right = bottomRight.x;
-            const float bottom = bottomRight.y;
-            const sf::Vector2f corners[] = {
-                {left, top}, {right, top}, {right, bottom}, {left, bottom}
-            };
-            for (int handle = 0; handle < 4; ++handle) {
-                if (std::abs(mouse.x - corners[handle].x) <= handleRadius &&
-                    std::abs(mouse.y - corners[handle].y) <= handleRadius) {
+                const win::AnimBox& box = frame.boxes[static_cast<std::size_t>(boxIndex)];
+                const sf::Vector2f topLeft = transform.worldToScreen({
+                    static_cast<float>(box.x),
+                    static_cast<float>(box.y)});
+                const sf::Vector2f bottomRight = transform.worldToScreen({
+                    static_cast<float>(box.x + box.w),
+                    static_cast<float>(box.y + box.h)});
+                const float left = topLeft.x;
+                const float top = topLeft.y;
+                const float right = bottomRight.x;
+                const float bottom = bottomRight.y;
+                const sf::Vector2f corners[] = {
+                    {left, top}, {right, top}, {right, bottom}, {left, bottom}
+                };
+                for (int handle = 0; handle < 4; ++handle) {
+                    if (std::abs(mouse.x - corners[handle].x) <= handleRadius &&
+                        std::abs(mouse.y - corners[handle].y) <= handleRadius) {
+                        m_selectedBox = boxIndex;
+                        m_dragBox = boxIndex;
+                        m_resizeHandle = handle;
+                        m_dragStartBox = box;
+                        m_workspaceDrag = WorkspaceDrag::ResizeBox;
+                        break;
+                    }
+                }
+                if (m_workspaceDrag == WorkspaceDrag::None &&
+                    mouse.x >= left && mouse.x <= right &&
+                    mouse.y >= top && mouse.y <= bottom) {
                     m_selectedBox = boxIndex;
                     m_dragBox = boxIndex;
-                    m_resizeHandle = handle;
                     m_dragStartBox = box;
-                    m_workspaceDrag = WorkspaceDrag::ResizeBox;
-                    break;
+                    m_workspaceDrag = WorkspaceDrag::MoveBox;
                 }
             }
-            if (m_workspaceDrag == WorkspaceDrag::None &&
-                mouse.x >= left && mouse.x <= right &&
-                mouse.y >= top && mouse.y <= bottom) {
-                m_selectedBox = boxIndex;
-                m_dragBox = boxIndex;
-                m_dragStartBox = box;
-                m_workspaceDrag = WorkspaceDrag::MoveBox;
-            }
-        }
 
-        if (m_workspaceDrag == WorkspaceDrag::None) {
-            m_selectedBox = -1;
-            const sf::Vector2f spriteTopLeft = transform.worldToScreen({
-                -frame.pivotX * frame.w,
-                -frame.pivotY * frame.h});
-            const float spriteLeft = spriteTopLeft.x;
-            const float spriteTop = spriteTopLeft.y;
-            if (mouse.x >= spriteLeft &&
-                mouse.x <= spriteLeft + frame.w * m_workspaceScale &&
-                mouse.y >= spriteTop &&
-                mouse.y <= spriteTop + frame.h * m_workspaceScale) {
-                m_workspaceDrag = WorkspaceDrag::MoveSprite;
-            } else {
-                m_workspaceDrag = WorkspaceDrag::Pan;
-                m_dragButton = ImGuiMouseButton_Left;
+            if (m_workspaceDrag == WorkspaceDrag::None) {
+                m_selectedBox = -1;
+                const sf::Vector2f spriteTopLeft = transform.worldToScreen({
+                    -frame.pivotX * frame.w,
+                    -frame.pivotY * frame.h});
+                const float spriteLeft = spriteTopLeft.x;
+                const float spriteTop = spriteTopLeft.y;
+                if (mouse.x >= spriteLeft &&
+                    mouse.x <= spriteLeft + frame.w * m_workspaceScale &&
+                    mouse.y >= spriteTop &&
+                    mouse.y <= spriteTop + frame.h * m_workspaceScale) {
+                    m_workspaceDrag = WorkspaceDrag::MoveSprite;
+                } else {
+                    m_workspaceDrag = WorkspaceDrag::Pan;
+                }
             }
         }
     } else {
@@ -1236,7 +1642,7 @@ void AnimEditor::updateWorkspaceInteraction() {
         m_dragButton = m_dragButton < 0 ? ImGuiMouseButton_Left : m_dragButton;
         m_dragStartMouse = {mouse.x, mouse.y};
         m_dragStartPan = m_workspacePan;
-        m_dragStartScale = m_workspaceScale;
+        m_dragStartScale = std::max(0.01f, m_workspaceScale);
         if (m_playing &&
             (m_workspaceDrag == WorkspaceDrag::MoveSprite ||
              m_workspaceDrag == WorkspaceDrag::MoveBox ||
@@ -1246,8 +1652,10 @@ void AnimEditor::updateWorkspaceInteraction() {
         }
         m_dragStartSnapshot = captureSnapshot();
         m_dragModified = false;
-        if (m_workspaceDrag == WorkspaceDrag::MoveBox ||
-            m_workspaceDrag == WorkspaceDrag::ResizeBox) {
+        if (hasValidFrame &&
+            (m_workspaceDrag == WorkspaceDrag::MoveBox ||
+             m_workspaceDrag == WorkspaceDrag::ResizeBox)) {
+            win::AnimFrame& frame = m_clip.frames[static_cast<std::size_t>(m_selectedFrame)];
             m_dragStartBox = frame.boxes[static_cast<std::size_t>(m_dragBox)];
         }
     }
@@ -1257,6 +1665,12 @@ void AnimEditor::renderCutterTab() {
     ImGui::TextDisabled("win::SpriteSheetCutter natif (tous modes)");
     if (!m_sheetTexture) {
         ImGui::TextWrapped("Chargez une spritesheet dans l'onglet 'Image & Frames' pour utiliser le Cutter.");
+        return;
+    }
+    if (m_sheetComposed && !m_clip.frames.empty()) {
+        m_showCutterPreview = false;
+        ImGui::TextWrapped("Ces frames viennent d'images séparées : il n'y a rien à découper. "
+                           "Pour découper une planche, utilisez « Charger spritesheet... ».");
         return;
     }
     const auto sz = m_sheetTexture->getSize();
@@ -1309,15 +1723,34 @@ void AnimEditor::renderCutterTab() {
     ImGui::Checkbox("Ignorer frames vides", &m_cutterConfig.removeEmptyFrames);
     ImGui::Checkbox("Trier par position", &m_cutterConfig.sortByPosition);
     ImGui::DragFloat("Durée frame (s)", &m_cutterDefaultDuration, 0.005f, 0.01f, 2.f, "%.3f");
-    ImGui::Checkbox("Ajouter à la suite (sinon remplacer)", &m_cutterAppendMode);
 
     ImGui::Separator();
-    if (ImGui::Button("Découper (aperçu)", ImVec2(-1.f, 0.f))) {
-        runCutterPreview();
+    if (m_cutterAutoSuspended) {
+        ImGui::TextWrapped("Découpe lente (%.0f ms) : aperçu automatique suspendu pour cette image.",
+                           m_cutterLastCost * 1000.0);
+        if (ImGui::Button("Actualiser l'aperçu", ImVec2(-1.f, 0.f))) {
+            runCutterPreview();
+        }
+    } else {
+        ImGui::TextDisabled(m_cutterAuto.pending() ? "Aperçu : mise à jour..." : "Aperçu automatique");
     }
     ImGui::Text("Frames détectées : %zu", m_cutterPreviewFrames.size());
-    if (ImGui::Button("Appliquer comme frames", ImVec2(-1.f, 0.f))) {
-        applyCutterFrames();
+    if (m_clip.frames.empty()) {
+        if (ImGui::Button("Appliquer comme frames", ImVec2(-1.f, 0.f))) {
+            m_cutterAppendMode = false;
+            applyCutterFrames();
+        }
+    } else {
+        ImGui::TextWrapped("Le clip contient déjà %zu frame(s).", m_clip.frames.size());
+        if (ImGui::Button("Ajouter à la suite", ImVec2(-1.f, 0.f))) {
+            m_cutterAppendMode = true;
+            applyCutterFrames();
+        }
+        if (ImGui::Button("Remplacer les frames existantes", ImVec2(-1.f, 0.f))) {
+            m_cutterAppendMode = false;
+            applyCutterFrames();
+        }
+        ImGui::TextDisabled("Annulable avec Undo.");
     }
     ImGui::Separator();
     if (ImGui::Button("Importer JSON Cutter...") && m_filePicker) {
@@ -1445,6 +1878,11 @@ void AnimEditor::renderPalettesTab() {
 
     ImGui::Separator();
     ImGui::Text("Couleurs (%zu / 256)", pal.colors.size());
+    if (ImGui::Button(m_pipette ? "Cliquez sur le sprite... (annuler)" : "Pipette")) {
+        m_pipette = !m_pipette && !m_clip.frames.empty();
+        if (m_pipette) m_showCutterPreview = false;
+        if (m_clip.frames.empty()) m_status = "Pipette : ajoutez ou découpez d'abord des frames.";
+    }
     ImGui::BeginChild("pal-swatches", ImVec2(0.f, 160.f), true);
     const int cols = 8;
     for (std::size_t i = 0; i < pal.colors.size(); ++i) {
@@ -1532,14 +1970,56 @@ void AnimEditor::renderFramesTab() {
     }
 
     if (m_hasClip) {
+        if (ImGui::CollapsingHeader("Clips du projet (multi-clips)", ImGuiTreeNodeFlags_DefaultOpen)) {
+            if (m_clips.empty()) m_clips.push_back(m_clip);
+            ImGui::BeginChild("project-clips-list", ImVec2(0.f, 74.f), true);
+            for (std::size_t ci = 0; ci < m_clips.size(); ++ci) {
+                const bool active = static_cast<int>(ci) == m_activeClipIdx;
+                char clabel[128];
+                std::snprintf(clabel, sizeof(clabel), "%s  (%zu fr.)##pclip%zu",
+                              m_clips[ci].name.c_str(), m_clips[ci].frames.size(), ci);
+                if (ImGui::Selectable(clabel, active)) {
+                    switchProjectClip(static_cast<int>(ci));
+                }
+            }
+            ImGui::EndChild();
+            ImGui::SetNextItemWidth(140.f);
+            ImGui::InputText("##newclip", m_newClipNameBuf.data(), m_newClipNameBuf.size());
+            ImGui::SameLine();
+            if (ImGui::SmallButton("+ Clip")) {
+                addProjectClip(m_newClipNameBuf.data(), false);
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Dupl.")) {
+                addProjectClip(m_clip.name + "_copy", true);
+            }
+            if (m_clips.size() > 1) {
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Suppr")) {
+                    removeProjectClip(m_activeClipIdx);
+                }
+            }
+        }
+        ImGui::Separator();
         if (ImGui::InputText("Nom clip", m_clipNameBuf.data(), m_clipNameBuf.size())) {
             m_clip.name = m_clipNameBuf.data();
+            syncActiveClipToList();
             m_dirty = true;
         }
         if (ImGui::Checkbox("Boucler (loop)", &m_clip.loop)) {
+            syncActiveClipToList();
             m_dirty = true;
             rebuildPreviewAnimation();
         }
+        float snapF = static_cast<float>(m_snapStep);
+        if (drawSnapGridControls(m_snapEnabled, snapF, "anim_snap")) {
+            m_snapStep = std::max(1, static_cast<int>(std::lround(snapF)));
+        }
+        if (ImGui::SmallButton("Centrer vue (Home)")) {
+            if (m_showCutterPreview) resetCutterView();
+            else resetWorkspaceView();
+        }
+        ImGui::TextDisabled("%s", viewportNavigationHint());
     }
 
     if (m_hasClip && !m_clip.frames.empty()) {
@@ -1626,6 +2106,13 @@ void AnimEditor::renderFramesTab() {
         if (ImGui::DragInt("Snap step", &snapStep, 1.f, 1, 128)) {
             m_snapStep = std::clamp(snapStep, 1, 128);
         }
+        if (ImGui::CollapsingHeader("Onion skin")) {
+            ImGui::Checkbox("Activer", &m_onionEnabled);
+            ImGui::SliderInt("Frames avant", &m_onionBefore, 0, 5);
+            ImGui::SliderInt("Frames après", &m_onionAfter, 0, 5);
+            ImGui::SliderFloat("Opacité", &m_onionOpacity, 0.05f, 1.f, "%.2f");
+            ImGui::Checkbox("Onion en boucle", &m_onionLoop);
+        }
 
         win::AnimFrame& frame = m_clip.frames[static_cast<std::size_t>(selected)];
         ImGui::Separator();
@@ -1674,15 +2161,30 @@ void AnimEditor::renderFramesTab() {
         editFloat("Pivot X", frame.pivotX, 0.01f, 0.f, 0.f, "%.3f", false);
         editFloat("Pivot Y", frame.pivotY, 0.01f, 0.f, 0.f, "%.3f", false);
         ImGui::Separator();
-        ImGui::Text("Boxes relative to pivot");
-        if (ImGui::Button("Add box")) {
+        ImGui::TextUnformatted("Hitbox de la frame (positions par rapport au pivot)");
+        const auto addBox = [&](win::AnimBoxType type) {
             recordUndoBeforeChange();
+            // Plus petite que la frame : les 4 coins restent faciles à attraper.
+            const int w = std::max(1, frame.w / 2);
+            const int h = std::max(1, frame.h / 2);
             frame.boxes.push_back(
-                {win::AnimBoxType::Hurt,
-                 -static_cast<int>(std::lround(frame.pivotX * frame.w)),
-                 -static_cast<int>(std::lround(frame.pivotY * frame.h)),
-                 frame.w, frame.h});
+                {type,
+                 -static_cast<int>(std::lround(frame.pivotX * frame.w)) + (frame.w - w) / 2,
+                 -static_cast<int>(std::lround(frame.pivotY * frame.h)) + (frame.h - h) / 2,
+                 w, h});
             m_selectedBox = static_cast<int>(frame.boxes.size()) - 1;
+            m_showCutterPreview = false;
+            m_dirty = true;
+        };
+        if (ImGui::Button("+ Hurt")) addBox(win::AnimBoxType::Hurt);
+        ImGui::SameLine();
+        if (ImGui::Button("+ Hit")) addBox(win::AnimBoxType::Hit);
+        ImGui::SameLine();
+        if (ImGui::Button("+ Collision")) addBox(win::AnimBoxType::Collision);
+        if (!frame.boxes.empty() && ImGui::Button("Copier ces boxes sur toutes les frames")) {
+            recordUndoBeforeChange();
+            const auto boxes = frame.boxes;
+            for (auto& other : m_clip.frames) other.boxes = boxes;
             m_dirty = true;
         }
         for (std::size_t i = 0; i < frame.boxes.size(); ++i) {
@@ -1722,6 +2224,69 @@ void AnimEditor::renderFramesTab() {
     }
 }
 
+void AnimEditor::renderGalleryTab() {
+    ImGui::TextUnformatted("Images chargées (multi-assets)");
+    ImGui::TextDisabled("Les images importées restent ici sans s'écraser.");
+    if (ImGui::Button("+ Importer image(s)...", ImVec2(-1.f, 0.f)) && m_multiImagePicker) {
+        std::string err;
+        auto files = m_multiImagePicker(&err);
+        int imported = 0;
+        for (const auto& p : files) {
+            sf::Image img;
+            if (img.loadFromFile(p.string())) {
+                auto tex = std::make_shared<sf::Texture>();
+                if (tex->loadFromImage(img)) {
+                    std::error_code ec;
+                    const auto absP = std::filesystem::absolute(p, ec);
+                    registerImageInGallery(ec ? p : absP, img, tex, false);
+                    ++imported;
+                }
+            }
+        }
+        if (imported > 0) {
+            m_status = std::to_string(imported) + " image(s) ajoutée(s) à la galerie.";
+        } else if (!err.empty()) {
+            m_error = err;
+        }
+    }
+    ImGui::Separator();
+    if (m_imageGallery.empty()) {
+        ImGui::TextDisabled("Aucune image dans la galerie.\nImportez des PNG/JPG ou ouvrez une spritesheet.");
+        return;
+    }
+    int removeIdx = -1;
+    for (std::size_t i = 0; i < m_imageGallery.size(); ++i) {
+        const auto& asset = m_imageGallery[i];
+        const auto sz = asset.texture ? asset.texture->getSize() : sf::Vector2u{};
+        const bool isActive = static_cast<int>(i) == m_activeImageIdx;
+        ImGui::PushID(static_cast<int>(i));
+        if (ImGui::Selectable(
+                (asset.name + "  (" + std::to_string(sz.x) + "x" + std::to_string(sz.y) + ")").c_str(),
+                isActive)) {
+            activateGalleryImage(static_cast<int>(i), false);
+        }
+        if (isActive) {
+            if (ImGui::SmallButton("Ouvrir dans Cutter")) {
+                activateGalleryImage(static_cast<int>(i), true);
+            }
+            ImGui::SameLine();
+            if (!asset.path.empty() && ImGui::SmallButton("+ Frame")) {
+                appendImagesAsFrames({asset.path}, nullptr);
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Retirer")) {
+                removeIdx = static_cast<int>(i);
+            }
+        }
+        ImGui::PopID();
+    }
+    if (removeIdx >= 0) {
+        m_imageGallery.erase(m_imageGallery.begin() + removeIdx);
+        if (m_activeImageIdx == removeIdx) m_activeImageIdx = -1;
+        else if (m_activeImageIdx > removeIdx) --m_activeImageIdx;
+    }
+}
+
 void AnimEditor::renderUi() {
     if (!m_styleConfigured) {
         configureEditorStyle();
@@ -1755,10 +2320,25 @@ void AnimEditor::renderUi() {
         ImGui::Separator();
         if (ImGui::BeginTabBar("##anim-editor-tabs")) {
             if (ImGui::BeginTabItem("Image & Frames")) {
+                if (m_onCutterTab) {
+                    m_onCutterTab = false;
+                    if (!m_clip.frames.empty()) m_showCutterPreview = false;
+                }
+                m_pipette = false;
                 renderFramesTab();
                 ImGui::EndTabItem();
             }
+            if (ImGui::BeginTabItem("Galerie")) {
+                m_pipette = false;
+                renderGalleryTab();
+                ImGui::EndTabItem();
+            }
             if (ImGui::BeginTabItem("Cutter")) {
+                if (!m_onCutterTab) {
+                    m_onCutterTab = true;
+                    if (!m_cutterPreviewFrames.empty()) m_showCutterPreview = true;
+                }
+                m_pipette = false;
                 renderCutterTab();
                 ImGui::EndTabItem();
             }
@@ -1782,7 +2362,7 @@ void AnimEditor::renderUi() {
         drawList->AddText(
             ImVec2(EditorPanelWidth + 12.f, topInset + 8.f),
             IM_COL32(210, 220, 235, 220),
-            "Drag sprite to move pivot / drag box | Middle or Space pan | Wheel zoom");
+            "Glisser sprite/box | Vue: clic droit / molette / Espace | Zoom: molette | Home: reset");
         const win::AnimFrame& frame =
             m_clip.frames[static_cast<std::size_t>(m_selectedFrame)];
         char rateLabel[96];

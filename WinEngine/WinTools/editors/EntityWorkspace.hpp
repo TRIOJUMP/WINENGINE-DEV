@@ -2,6 +2,7 @@
 
 #include "AudioConnector.hpp"
 #include "ParticleConnector.hpp"
+#include "WinToolsHistory.hpp"
 
 #include <win/Animation/AnimFormat.hpp>
 #include <win/Tools/WinToolsAssets.hpp>
@@ -19,6 +20,30 @@
 
 namespace win::tools {
 
+// Collider custom d'une entite (formes alignees sur win::Physics::CollisionShape).
+enum class EntityColliderShape { Box, Circle, Capsule, Polygon, Line, Point };
+
+struct EntityCollider {
+    std::string name = "collider";
+    EntityColliderShape shape = EntityColliderShape::Box;
+    // hitbox, hurtbox, pushbox, platform_collision, interactive_zone, custom
+    std::string semantic = "hitbox";
+    bool isTrigger = false;
+    float offsetX = 0.f;
+    float offsetY = 0.f;
+    float rotation = 0.f;   // degres
+    float width = 16.f;     // Box
+    float height = 16.f;    // Box, Capsule (hauteur totale)
+    float radius = 8.f;     // Circle, Capsule
+    std::vector<std::array<float, 2>> points;  // Polygon (>=3), Line (2)
+
+    static const char* shapeName(EntityColliderShape shape);
+    static bool shapeFromName(const std::string& name, EntityColliderShape& out);
+    bool validate(std::string* error = nullptr) const;
+    // Contour monde (offset + rotation appliques) pour le rendu / les tests.
+    std::vector<std::array<float, 2>> outline() const;
+};
+
 struct EntityProfile {
     static constexpr int CurrentVersion = 1;
 
@@ -29,6 +54,7 @@ struct EntityProfile {
     std::map<std::string, std::string> sounds;
     std::map<std::string, std::string> effects;
     std::map<std::string, std::string> properties;
+    std::vector<EntityCollider> colliders;
 
     bool validate(std::string* error = nullptr) const;
     nlohmann::json toJson() const;
@@ -59,11 +85,21 @@ public:
     void update(float dt);
     void renderPreview(sf::RenderWindow& window);
     void renderUi();
+    void resetView() noexcept { m_viewCenter = {0.f, -32.f}; m_viewZoom = 1.f; }
+    float getViewZoom() const noexcept { return m_viewZoom; }
 
     const EntityProfile& getProfile() const { return m_profile; }
     const std::filesystem::path& getPath() const { return m_path; }
     bool isDirty() const { return m_dirty; }
     const std::string& getStatus() const { return m_status; }
+
+    // Historique (Undo / Redo)
+    void undo();
+    void redo();
+    void jumpToUndo(std::size_t idx);
+    void jumpToRedo(std::size_t idx);
+    void clearHistory() { m_history.clear(); }
+    WorkspaceHistoryView historyView() const { return m_history.makeView("Entite"); }
 
 private:
     EntityProfile m_profile;
@@ -92,12 +128,38 @@ private:
 
     bool m_dirty = false;
     bool m_showGrid = true;
+    bool m_snapEnabled = true;
+    float m_gridStep = 8.f;
+    int m_archetypeIdx = 0;
+    sf::Vector2f m_viewCenter{0.f, -32.f};
+    float m_viewZoom = 1.f;
+    bool m_viewDragging = false;
+    int m_selectedCollider = -1;
+    bool m_colliderDragging = false;
+    sf::Vector2f m_colliderDragOffset{0.f, 0.f};
     float m_topInset = -1.f;
     std::string m_status;
 
+    struct Snapshot {
+        EntityProfile profile;
+        int selectedCollider = -1;
+    };
+    LabeledHistory<Snapshot> m_history;
+    Snapshot m_dragStartSnapshot;
+    bool m_colliderDragMoved = false;
+
+    Snapshot captureSnapshot() const { return {m_profile, m_selectedCollider}; }
+    void applySnapshot(const Snapshot& snap);
+    void pushHistory(const char* label);
+
+    void applyArchetypeTemplate(int archetypeIdx);
+    void updatePreviewNavigation(const sf::FloatRect& canvas, const sf::Vector2u& windowSize);
+    void renderColliders(sf::RenderWindow& window) const;
+    void renderCollidersUi();
     void syncBuffers();
     void refreshAnimationPreview();
     sf::FloatRect previewBounds(const sf::RenderWindow& window) const;
 };
 
 } // namespace win::tools
+

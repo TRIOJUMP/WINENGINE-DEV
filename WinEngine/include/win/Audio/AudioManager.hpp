@@ -2,6 +2,7 @@
 #pragma once
 
 #include <string>
+#include <cstdint>
 #include <unordered_map>
 #include <functional>
 #include <memory>
@@ -16,6 +17,7 @@
 #include <optional>
 #include <chrono>
 #include <array>
+#include <deque>
 #include <SFML/Graphics.hpp>
 
 // Inclusion de miniaudio pour les types
@@ -147,6 +149,36 @@ struct AudioEffectParams {
 };
 
 // =========================================================
+// FLUX PCM (videos, voix reseau, synthese...)
+// Cree par AudioManager::createStream : suit le volume de sa categorie, pauseAll,
+// stopAll / stopCategory et passe par le visualiseur, comme les autres sons.
+// =========================================================
+class AudioStream {
+public:
+    ~AudioStream();
+    AudioStream(const AudioStream&) = delete;
+    AudioStream& operator=(const AudioStream&) = delete;
+
+    void push(const int16_t* samples, size_t valueCount);   // PCM 16 bits entrelace
+    void play();
+    void pause();
+    void clear();                        // vide la file et remet playedSeconds() a zero
+    void setVolume(float volume);        // 0..1, multiplie par le volume de la categorie
+
+    double playedSeconds() const;        // son reellement consomme (horloge de synchro)
+    double queuedSeconds() const;        // son encore en attente
+    bool isSuspended() const;            // AudioManager::pauseAll() en cours
+    bool isValid() const;                // false apres AudioManager::shutdown()
+    SoundCategory category() const;
+
+private:
+    friend class AudioManager;
+    struct Impl;
+    AudioStream();
+    std::unique_ptr<Impl> m_impl;
+};
+
+// =========================================================
 // CLASS AUDIO MANAGER
 // =========================================================
 class AudioManager {
@@ -188,6 +220,10 @@ public:
     void unloadAll();
     void unloadByCategory(SoundCategory category);
     bool isLoaded(const std::string& name) const;
+
+    // Flux alimente par le code. nullptr si l'AudioManager n'est pas initialise.
+    std::shared_ptr<AudioStream> createStream(uint32_t sampleRate, uint32_t channels,
+                                              SoundCategory category = SoundCategory::SFX);
 
     // =========================================================
     // LECTURE DE BASE
@@ -435,6 +471,7 @@ private:
 
     std::unordered_map<std::string, std::unique_ptr<SoundData>> m_sounds;
     std::unordered_map<SoundCategory, std::vector<std::string>> m_soundsByCategory;
+    std::vector<std::weak_ptr<AudioStream>> m_streams;
 
     std::atomic<bool> m_initialized{false};
     AudioConfig m_config;

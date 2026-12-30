@@ -2,6 +2,7 @@
 
 #include "AudioConnector.hpp"
 #include "ParticleConnector.hpp"
+#include "WinToolsHistory.hpp"
 
 #include <win/Animation/AnimFormat.hpp>
 #include <win/Entity/Entity.hpp>
@@ -13,10 +14,34 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <cmath>
+#include <algorithm>
 #include <string>
 #include <vector>
 
 namespace win::tools {
+
+namespace detail {
+
+// Redimensionne par un coin ; le coin opposé ne bouge pas. Taille minimale : 4 px.
+inline sf::FloatRect resizeRectByCorner(const sf::FloatRect& start, int handle,
+                                        sf::Vector2f delta,
+                                        float snapStep = 1.f) noexcept {
+    const auto snap = [snapStep](float v) noexcept {
+        return snapStep > 0.001f ? std::round(v / snapStep) * snapStep : v;
+    };
+    float left = start.position.x;
+    float top = start.position.y;
+    float right = left + start.size.x;
+    float bottom = top + start.size.y;
+    if (handle == 0 || handle == 3) left = std::min(right - 4.f, snap(left + delta.x));
+    else right = std::max(left + 4.f, snap(right + delta.x));
+    if (handle == 0 || handle == 1) top = std::min(bottom - 4.f, snap(top + delta.y));
+    else bottom = std::max(top + 4.f, snap(bottom + delta.y));
+    return {{left, top}, {right - left, bottom - top}};
+}
+
+} // namespace detail
 
 using CharacterFilePickCallback = std::function<std::optional<std::filesystem::path>(
     bool save, const char* kind, const std::filesystem::path& initialPath, std::string* error)>;
@@ -50,6 +75,15 @@ public:
 
     void enterLiveTest();
     void exitLiveTest();
+    void syncLiveCharacter(bool resetPositions = false);
+
+    // Historique (Undo / Redo)
+    void undo();
+    void redo();
+    void jumpToUndo(std::size_t idx);
+    void jumpToRedo(std::size_t idx);
+    void clearHistory() { m_history.clear(); }
+    WorkspaceHistoryView historyView() const { return m_history.makeView("FightingCharacter"); }
 
 private:
     enum class BoxListKind {
@@ -81,16 +115,24 @@ private:
     float m_frameTimer = 0.f;
     bool m_showGrid = true;
     bool m_showOrigin = true;
+    bool m_showSilhouette = true;
+    bool m_snapEnabled = true;
+    float m_gridStep = 4.f;
     float m_zoom = 2.0f;
     sf::Vector2f m_pan{0.f, 0.f};
+    void resetEditorView() noexcept { m_zoom = 2.0f; m_pan = {0.f, 0.f}; }
 
     // Box selection & interactive drag
     BoxListKind m_selectedBoxList = BoxListKind::Hitbox;
     int m_selectedBoxIndex = -1;
-    int m_dragMode = 0; // 0=none, 1=pan, 2=move box, 3=resize BR
+    int m_dragMode = 0; // 0=none, 1=pan, 2=move box, 3=resize par un coin
+    bool m_spaceHeld = false;   // Espace : glisser = déplacer la vue, simple appui = lecture/pause
+    bool m_spaceUsed = false;
+    bool m_onionSkin = false;
     sf::Vector2f m_dragStartWorld{};
     sf::Vector2f m_dragStartOffset{};
     sf::Vector2f m_dragStartSize{};
+    int m_resizeHandle = -1;   // 0 haut-gauche, 1 haut-droit, 2 bas-droit, 3 bas-gauche
     sf::Vector2i m_lastPanMouse{};
 
     // Optional animation preview clip for visual reference
@@ -117,6 +159,15 @@ private:
     std::array<char, 128> m_stateAnimBuf{};
     std::array<char, 64> m_charSoundKey{"hurt"};
     std::array<char, 64> m_charEffectKey{"spark"};
+    int m_newBoxTypeIdx = 1; // 1 = Hitbox
+    std::array<char, 64> m_boxCustomKey{};
+    std::array<char, 128> m_boxCustomVal{};
+    std::array<char, 64> m_moveCustomKey{};
+    std::array<char, 128> m_moveCustomVal{};
+    std::array<char, 64> m_moveFloatKey{};
+    float m_moveFloatVal = 0.f;
+    std::array<char, 64> m_moveIntKey{};
+    int m_moveIntVal = 0;
     std::string m_lastMoveSynced;
 
     // Motion editor buffers
@@ -129,6 +180,8 @@ private:
     bool m_liveMode = false;
     bool m_livePaused = false;
     bool m_liveShowBoxes = true;
+    bool m_liveSyncDirty = false;
+    float m_liveGroundOffset = 20.f; // Pushbox Fighting.cpp descend à y + 20
     int m_dummyMode = 0;
     float m_liveAccum = 0.f;
     float m_dummyTimer = 0.f;
@@ -150,6 +203,22 @@ private:
     bool m_dirty = false;
     float m_topInset = -1.f;
     std::string m_status;
+
+    struct Snapshot {
+        win::Fighting::CharacterData character;
+        std::string selectedMoveId;
+        BoxListKind selectedBoxList = BoxListKind::Hitbox;
+        int selectedBoxIndex = -1;
+        int currentFrame = 0;
+    };
+    LabeledHistory<Snapshot> m_history;
+    Snapshot m_dragStartSnapshot;
+    bool m_dragChanged = false;
+
+    Snapshot captureSnapshot() const;
+    void applySnapshot(const Snapshot& snap);
+    void pushHistory(const char* label);
+    void deleteSelectedBox();
 
     void rebuildMoveOrder();
     void syncCharacterBuffers();

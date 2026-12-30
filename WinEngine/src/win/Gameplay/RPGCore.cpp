@@ -308,6 +308,18 @@ int StatSheet::addXP(long long amount) {
 
 void StatSheet::setLevel(int level) { m_level = std::clamp(level, 1, std::max(1, m_curve.maxLevel)); }
 
+void StatSheet::addResourceRule(ResourceRule rule) {
+    if (!rule.id.empty()) removeResourceRule(rule.id);
+    m_rules.push_back(std::move(rule));
+}
+
+bool StatSheet::removeResourceRule(const std::string& id) {
+    const auto before = m_rules.size();
+    m_rules.erase(std::remove_if(m_rules.begin(), m_rules.end(),
+                  [&](const ResourceRule& r) { return r.id == id; }), m_rules.end());
+    return m_rules.size() != before;
+}
+
 void StatSheet::update(float dt) {
     if (dt <= 0.f) return;
 
@@ -330,20 +342,27 @@ void StatSheet::update(float dt) {
         if (name == kHealth && r.current <= 0.f) continue;
         regens.emplace_back(name, rate * dt);
     }
+    // regles conditionnelles : toutes evaluees avant d'appliquer (resultat independant de l'ordre)
+    for (const auto& rule : m_rules) {
+        auto it = m_resources.find(rule.resource);
+        if (it == m_resources.end() || rule.perSecond == 0.f) continue;
+        if (rule.when != ResourceRule::When::Always) {
+            if (!hasResource(rule.watched)) continue;
+            const float r = getResourceRatio(rule.watched);
+            if (rule.when == ResourceRule::When::Below ? r > rule.ratio : r < rule.ratio) continue;
+        }
+        if (rule.condition && !rule.condition()) continue;
+        if (rule.resource == kHealth && rule.perSecond > 0.f && it->second.current <= 0.f) continue;
+        regens.emplace_back(rule.resource, rule.perSecond * dt);
+    }
     for (const auto& [name, amount] : regens) modifyResource(name, amount);
 }
 
 void StatSheet::applyEquipment(Inventory::EquipmentSystem& equipment) {
     removeModifiersWithPrefix("equip:");
-    static const Inventory::EquipmentSlot slots[] = {
-        Inventory::EquipmentSlot::Head,   Inventory::EquipmentSlot::Chest,  Inventory::EquipmentSlot::Legs,
-        Inventory::EquipmentSlot::Feet,   Inventory::EquipmentSlot::Weapon, Inventory::EquipmentSlot::Shield,
-        Inventory::EquipmentSlot::Accessory, Inventory::EquipmentSlot::Ring, Inventory::EquipmentSlot::Necklace};
-    for (auto slot : slots) {
-        const Inventory::Item* item = equipment.getEquippedItem(slot);
-        if (!item) continue;
-        std::string source = "equip:" + std::to_string(static_cast<int>(slot));
-        for (const auto& [key, value] : item->attributes) {
+    equipment.forEachEquipped([this](const std::string& slot, const Inventory::Item& item) {
+        const std::string source = "equip:" + slot;
+        for (const auto& [key, value] : item.attributes) {
             Modifier m;
             m.source = source;
             if (endsWith(key, "%")) {
@@ -357,7 +376,7 @@ void StatSheet::applyEquipment(Inventory::EquipmentSystem& equipment) {
             m.id = source + ":" + key;
             addModifier(std::move(m));
         }
-    }
+    });
 }
 
 void StatSheet::syncToEntity(Entity& entity) const {

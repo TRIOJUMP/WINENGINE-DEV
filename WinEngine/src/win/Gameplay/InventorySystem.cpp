@@ -5,6 +5,7 @@
 #include <fstream>
 #include <algorithm>
 #include <optional>
+#include <limits>
 #include <filesystem>
 #include <iostream>
 
@@ -30,6 +31,9 @@ nlohmann::json Item::toJson() const {
     j["equippable"] = equippable;
     j["slot"] = static_cast<int>(slot);
     j["textureId"] = textureId;
+    if (!category.empty()) j["category"] = category;
+    if (!customSlot.empty()) j["customSlot"] = customSlot;
+    if (!properties.empty()) j["properties"] = properties;
     for (const auto& [key, val] : attributes) j["attributes"][key] = val;
     return j;
 }
@@ -50,6 +54,9 @@ Item Item::fromJson(const nlohmann::json& j) {
     item.equippable = j.value("equippable", false);
     item.slot = static_cast<EquipmentSlot>(j.value("slot", 0));
     item.textureId = j.value("textureId", "");
+    item.category = j.value("category", "");
+    item.customSlot = j.value("customSlot", "");
+    if (j.contains("properties") && j["properties"].is_object()) item.properties = j["properties"];
     if (j.contains("attributes")) {
         for (auto& [key, val] : j["attributes"].items()) item.attributes[key] = val.get<float>();
     }
@@ -67,7 +74,7 @@ bool Inventory::addItem(const Item& item) {
     // Verifier d'abord que tout tient (ajout atomique)
     int space = 0;
     for (const auto& slotItem : m_items) {
-        if (slotItem.id == item.id && slotItem.quantity < slotItem.maxStack) {
+        if (slotItem.stacksWith(item) && slotItem.quantity < slotItem.maxStack) {
             space += (slotItem.maxStack - slotItem.quantity);
         }
     }
@@ -77,7 +84,7 @@ bool Inventory::addItem(const Item& item) {
 
     Item itemToAdd = item;
     for (auto& slotItem : m_items) {
-        if (slotItem.id == itemToAdd.id && slotItem.quantity < slotItem.maxStack) {
+        if (slotItem.stacksWith(itemToAdd) && slotItem.quantity < slotItem.maxStack) {
             int available = slotItem.maxStack - slotItem.quantity;
             if (itemToAdd.quantity <= available) {
                 slotItem.quantity += itemToAdd.quantity;
@@ -194,6 +201,73 @@ void Inventory::sort(SortType type) {
     });
 }
 
+long long Inventory::getCurrency(const std::string& currency) const {
+    if (currency == "gold") return m_gold;
+    auto it = m_currencies.find(currency);
+    return it == m_currencies.end() ? 0 : it->second;
+}
+
+void Inventory::addCurrency(const std::string& currency, long long amount) {
+    if (amount <= 0 || currency.empty()) return;
+    if (currency == "gold") {
+        const long long total = static_cast<long long>(m_gold) + amount;
+        m_gold = static_cast<int>(std::min<long long>(total, std::numeric_limits<int>::max()));
+    } else {
+        m_currencies[currency] += amount;
+    }
+}
+
+bool Inventory::spendCurrency(const std::string& currency, long long amount) {
+    if (amount < 0 || getCurrency(currency) < amount) return false;
+    if (amount == 0) return true;
+    if (currency == "gold") m_gold -= static_cast<int>(amount);
+    else m_currencies[currency] -= amount;
+    return true;
+}
+
+bool Inventory::transferCurrency(Inventory& to, const std::string& currency, long long amount) {
+    if (&to == this || amount <= 0) return false;
+    if (currency == "gold" && amount > std::numeric_limits<int>::max() - static_cast<long long>(to.m_gold)) return false;
+    if (!spendCurrency(currency, amount)) return false;
+    to.addCurrency(currency, amount);
+    return true;
+}
+
+bool Inventory::transferTo(Inventory& to, const std::string& itemId, int quantity) {
+    if (&to == this || quantity <= 0 || !hasItem(itemId, quantity)) return false;
+    Inventory source = *this, target = to;      // on travaille sur des copies, puis on valide
+    int remaining = quantity;
+    for (int i = 0; i < static_cast<int>(source.m_items.size()) && remaining > 0;) {
+        if (source.m_items[i].id != itemId) { ++i; continue; }
+        Item part = source.m_items[i];
+        part.quantity = std::min(part.quantity, remaining);
+        if (!target.addItem(part)) return false;
+        remaining -= part.quantity;
+        const bool emptied = part.quantity == source.m_items[i].quantity;
+        source.removeItem(i, part.quantity);
+        if (!emptied) ++i;
+    }
+    *this = std::move(source);
+    to = std::move(target);
+    return true;
+}
+
+bool Inventory::transferSlot(Inventory& to, int index, int quantity) {
+    const Item* item = getItemAt(index);
+    if (&to == this || !item || quantity <= 0 || item->quantity < quantity) return false;
+    Item part = *item;
+    part.quantity = quantity;
+    if (!to.addItem(part)) return false;
+    return removeItem(index, quantity);
+}
+
+std::vector<const Item*> Inventory::getItemsByCategory(const std::string& category) const {
+    std::vector<const Item*> out;
+    for (const auto& item : m_items)
+        if (item.category == category) out.push_back(&item);
+    return out;
+}
+
 bool Inventory::useItem(int index) {
     Item* item = getItemAt(index);
     if (!item || !item->usable) return false;
@@ -205,6 +279,7 @@ bool Inventory::saveToFile(const std::string& filePath) const {
         nlohmann::json j;
         j["capacity"] = m_capacity;
         j["gold"] = m_gold;
+        if (!m_currencies.empty()) j["currencies"] = m_currencies;
         nlohmann::json itemsArr = nlohmann::json::array();
         for (const auto& item : m_items) itemsArr.push_back(item.toJson());
         j["items"] = itemsArr;
@@ -225,6 +300,8 @@ bool Inventory::loadFromFile(const std::string& filePath) {
         // Tout lire d'abord : un fichier abime ne doit pas vider l'inventaire.
         const int capacity = j.value("capacity", 20);
         const int gold = j.value("gold", 0);
+        std::map<std::string, long long> currencies;
+        if (j.contains("currencies")) currencies = j["currencies"].get<std::map<std::string, long long>>();
         std::vector<Item> items;
         if (j.contains("items") && j["items"].is_array()) {
             for (const auto& itemJson : j["items"]) {
@@ -233,6 +310,7 @@ bool Inventory::loadFromFile(const std::string& filePath) {
         }
         m_capacity = capacity;
         m_gold = gold;
+        m_currencies = std::move(currencies);
         m_items = std::move(items);
         return true;
     } catch (...) { return false; }
@@ -254,21 +332,31 @@ EquipmentSystem::EquipmentSystem() {
 }
 
 bool EquipmentSystem::equip(const Item& item, Item* replaced) {
-    if (!item.equippable || item.slot == EquipmentSlot::None) return false;
-    auto& slotPtr = m_slots[item.slot];
-    if (replaced && slotPtr) *replaced = *slotPtr;   // avant : l'ancien objet disparaissait
+    if (!item.equippable) return false;
+    std::unique_ptr<Item>* target = nullptr;
+    if (!item.customSlot.empty()) {
+        auto it = m_customSlots.find(item.customSlot);
+        if (it == m_customSlots.end()) return false;
+        target = &it->second;
+    } else {
+        if (item.slot == EquipmentSlot::None) return false;
+        target = &m_slots[item.slot];
+    }
+    if (replaced && *target) *replaced = **target;   // avant : l'ancien objet disparaissait
     auto newItem = std::make_unique<Item>(item);
     newItem->quantity = 1;
-    slotPtr = std::move(newItem);
+    *target = std::move(newItem);
     return true;
 }
 
 bool EquipmentSystem::equipFromInventory(Inventory& inventory, int index) {
     const Item* p = inventory.getItemAt(index);
-    if (!p || !p->equippable || p->slot == EquipmentSlot::None) return false;
+    if (!p || !p->equippable) return false;
+    if (p->customSlot.empty() ? p->slot == EquipmentSlot::None : !hasSlot(p->customSlot)) return false;
     Item wanted = *p; wanted.quantity = 1;
     std::optional<Item> old;
-    if (const Item* cur = getEquippedItem(wanted.slot)) old = *cur;
+    const Item* cur = wanted.customSlot.empty() ? getEquippedItem(wanted.slot) : getEquippedItem(wanted.customSlot);
+    if (cur) old = *cur;
     if (!inventory.removeItem(index, 1)) return false;
     if (old && !inventory.addItem(*old)) { inventory.addItem(wanted); return false; }
     return equip(wanted);
@@ -290,6 +378,37 @@ bool EquipmentSystem::unequip(EquipmentSlot slot) {
     return false;
 }
 
+void EquipmentSystem::defineSlot(const std::string& name) {
+    if (!name.empty()) m_customSlots.try_emplace(name);
+}
+
+Item* EquipmentSystem::getEquippedItem(const std::string& slot) {
+    auto it = m_customSlots.find(slot);
+    return it != m_customSlots.end() ? it->second.get() : nullptr;
+}
+
+bool EquipmentSystem::unequip(const std::string& slot) {
+    auto it = m_customSlots.find(slot);
+    if (it == m_customSlots.end() || !it->second) return false;
+    it->second.reset();
+    return true;
+}
+
+bool EquipmentSystem::unequipToInventory(Inventory& inventory, const std::string& slot) {
+    const Item* cur = getEquippedItem(slot);
+    if (!cur || !inventory.addItem(*cur)) return false;
+    return unequip(slot);
+}
+
+void EquipmentSystem::forEachEquipped(const std::function<void(const std::string&, const Item&)>& fn) const {
+    for (int s = static_cast<int>(EquipmentSlot::Head); s <= static_cast<int>(EquipmentSlot::Necklace); ++s) {
+        auto it = m_slots.find(static_cast<EquipmentSlot>(s));
+        if (it != m_slots.end() && it->second) fn(std::to_string(s), *it->second);
+    }
+    for (const auto& [name, item] : m_customSlots)
+        if (item) fn(name, *item);
+}
+
 Item* EquipmentSystem::getEquippedItem(EquipmentSlot slot) {
     auto it = m_slots.find(slot);
     return (it != m_slots.end()) ? it->second.get() : nullptr;
@@ -307,13 +426,22 @@ nlohmann::json EquipmentSystem::toJson() const {
             j[std::to_string(static_cast<int>(slot))] = itemPtr->toJson();
         }
     }
+    for (const auto& [name, itemPtr] : m_customSlots)
+        if (itemPtr) j["c:" + name] = itemPtr->toJson();
     return j;
 }
 
 void EquipmentSystem::fromJson(const nlohmann::json& j) {
     if (!j.is_object()) return;
     std::vector<std::pair<EquipmentSlot, Item>> loadedItems;
+    std::vector<std::pair<std::string, Item>> loadedCustom;
     for (auto& [slotStr, itemJson] : j.items()) {
+        if (slotStr.rfind("c:", 0) == 0) {
+            Item loaded = Item::fromJson(itemJson);
+            loaded.quantity = 1;
+            loadedCustom.emplace_back(slotStr.substr(2), std::move(loaded));
+            continue;
+        }
         int slotInt = std::stoi(slotStr);
         auto slot = static_cast<EquipmentSlot>(slotInt);
         if (m_slots.find(slot) != m_slots.end()) {
@@ -324,6 +452,8 @@ void EquipmentSystem::fromJson(const nlohmann::json& j) {
     }
     // Rien n'a ete touche si une lecture a echoue.
     for (auto& [slot, itemPtr] : m_slots) itemPtr.reset();
+    for (auto& [name, itemPtr] : m_customSlots) itemPtr.reset();
+    for (auto& [name, item] : loadedCustom) m_customSlots[name] = std::make_unique<Item>(std::move(item));
     for (auto& [slot, item] : loadedItems) m_slots[slot] = std::make_unique<Item>(std::move(item));
 }
 
@@ -775,4 +905,4 @@ void InventoryView::playSound(const std::string& soundId, float volume) {
 }
 
 } // namespace Inventory
-} // namespace win
+} // namespace win

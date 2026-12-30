@@ -5,6 +5,7 @@
 #include <SFML/Audio.hpp>
 #include <nlohmann/json.hpp>
 #include <SimpleIni.h>
+#include "win/Utils/VariableStore.hpp"
 #include <functional>
 #include <unordered_map>
 #include <vector>
@@ -293,40 +294,18 @@ struct DialogueStyle {
 // VARIABLES GLOBALES
 // =========================================================
 
-class DialogueVariables {
+// Stockage des variables : voir win::VariableStore (meme API, meme format JSON).
+// DialogueVariables y ajoute seulement les chronometres en temps reel.
+class DialogueVariables : public win::VariableStore {
 private:
-    std::unordered_map<std::string, bool> m_bools;
-    std::unordered_map<std::string, int> m_ints;
-    std::unordered_map<std::string, float> m_floats;
-    std::unordered_map<std::string, std::string> m_strings;
     std::unordered_map<std::string, std::chrono::steady_clock::time_point> m_timers;
 
 public:
-    void setBool(const std::string& key, bool value) { m_bools[key] = value; }
-    bool getBool(const std::string& key, bool defaultValue = false) const;
-
-    void setInt(const std::string& key, int value) { m_ints[key] = value; }
-    int getInt(const std::string& key, int defaultValue = 0) const;
-
-    void setFloat(const std::string& key, float value) { m_floats[key] = value; }
-    float getFloat(const std::string& key, float defaultValue = 0.f) const;
-
-    void setString(const std::string& key, const std::string& value) { m_strings[key] = value; }
-    std::string getString(const std::string& key, const std::string& defaultValue = "") const;
-    bool hasBool(const std::string& key) const { return m_bools.count(key) > 0; }
-    bool hasInt(const std::string& key) const { return m_ints.count(key) > 0; }
-    bool hasFloat(const std::string& key) const { return m_floats.count(key) > 0; }
-    bool hasString(const std::string& key) const { return m_strings.count(key) > 0; }
-
     void startTimer(const std::string& key);
     float getTimerElapsed(const std::string& key) const;
     bool isTimerExpired(const std::string& key, float duration) const;
 
-    void clear();
-    nlohmann::json toJson() const;
-    void fromJson(const nlohmann::json& j);
-    void toIni(CSimpleIniA& ini, const std::string& section) const;
-    void fromIni(CSimpleIniA& ini, const std::string& section);
+    void clear(bool notifyListeners = false) override;
 };
 
 // =========================================================

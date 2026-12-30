@@ -463,7 +463,12 @@ bool Quest::isComplete() const {
 }
 
 bool Quest::isAvailable() const {
-    if (m_state != QuestState::Locked && m_state != QuestState::Abandoned) return false;
+    if (m_state != QuestState::Locked && m_state != QuestState::Available && m_state != QuestState::Abandoned) return false;
+    if (m_manager && m_manager->hasGameTime()) {
+        const double game = m_manager->getGameHours();
+        if (m_gameAvailableAfter >= 0.0 && game < m_gameAvailableAfter) return false;
+        if (m_gameExpiresAt >= 0.0 && game >= m_gameExpiresAt) return false;
+    }
     auto now = std::chrono::system_clock::now();
     if (now < m_availableAfter) return false;
     if (m_expiresAt != std::chrono::system_clock::time_point{} && now > m_expiresAt) return false;
@@ -725,6 +730,8 @@ void Quest::start() {
     if (m_state != QuestState::Available && m_state != QuestState::Locked && m_state != QuestState::Abandoned) return;
     m_state = QuestState::Active;
     m_timeRemaining = m_timeLimit;
+    m_gameDeadline = (m_gameDuration > 0.f && m_manager && m_manager->hasGameTime())
+                     ? m_manager->getGameHours() + m_gameDuration : -1.0;
     m_currentObjectiveIndex = 0;
     for (auto& obj : m_objectives) {
         obj.current = 0;
@@ -739,6 +746,12 @@ void Quest::start() {
 
 void Quest::update(float dt) {
     if (m_state != QuestState::Active) return;
+
+    if (m_gameDeadline >= 0.0 && m_manager && m_manager->hasGameTime() &&
+        m_manager->getGameHours() >= m_gameDeadline) {
+        fail();
+        return;
+    }
 
     if (m_timeLimit > 0.f) {
         m_timeRemaining -= dt;
@@ -820,6 +833,7 @@ void Quest::reset() {
         obj.timeRemaining = obj.timeLimit;
     }
     m_timeRemaining = m_timeLimit;
+    m_gameDeadline = -1.0;
 }
 
 void Quest::repeat() {
@@ -857,6 +871,11 @@ nlohmann::json Quest::toJson() const {
     j["giverNPC"] = m_giverNPC;
     j["targetNPC"] = m_targetNPC;
     j["completionNPC"] = m_completionNPC;
+    j["gameAvailableAfter"] = m_gameAvailableAfter;
+    j["gameExpiresAt"] = m_gameExpiresAt;
+    j["gameDuration"] = m_gameDuration;
+    j["gameDeadline"] = m_gameDeadline;
+    j["generated"] = m_generated;
 
     for (const auto& obj : m_objectives) j["objectives"].push_back(obj.toJson());
     for (const auto& obj : m_optionalObjectives) j["optionalObjectives"].push_back(obj.toJson());
@@ -885,6 +904,11 @@ bool Quest::loadFromJson(const nlohmann::json& j) {
         m_giverNPC = j.value("giverNPC", "");
         m_targetNPC = j.value("targetNPC", "");
         m_completionNPC = j.value("completionNPC", "");
+        m_gameAvailableAfter = j.value("gameAvailableAfter", -1.0);
+        m_gameExpiresAt = j.value("gameExpiresAt", -1.0);
+        m_gameDuration = j.value("gameDuration", 0.f);
+        m_gameDeadline = j.value("gameDeadline", -1.0);
+        m_generated = j.value("generated", false);
 
         m_objectives.clear();
         m_optionalObjectives.clear();
@@ -972,6 +996,11 @@ void Quest::toIni(CSimpleIniA& ini, const std::string& section) const {
     ini.SetValue(s.c_str(), "giverNPC", m_giverNPC.c_str());
     ini.SetValue(s.c_str(), "targetNPC", m_targetNPC.c_str());
     ini.SetValue(s.c_str(), "completionNPC", m_completionNPC.c_str());
+    ini.SetDoubleValue(s.c_str(), "gameAvailableAfter", m_gameAvailableAfter);
+    ini.SetDoubleValue(s.c_str(), "gameExpiresAt", m_gameExpiresAt);
+    ini.SetDoubleValue(s.c_str(), "gameDuration", m_gameDuration);
+    ini.SetDoubleValue(s.c_str(), "gameDeadline", m_gameDeadline);
+    ini.SetBoolValue(s.c_str(), "generated", m_generated);
 
     for (size_t i = 0; i < m_objectives.size(); i++) {
         m_objectives[i].toIni(ini, s + "_obj_" + std::to_string(i));
@@ -998,6 +1027,11 @@ bool Quest::loadFromIni(CSimpleIniA& ini, const std::string& section) {
         m_giverNPC = ini.GetValue(section.c_str(), "giverNPC", "");
         m_targetNPC = ini.GetValue(section.c_str(), "targetNPC", "");
         m_completionNPC = ini.GetValue(section.c_str(), "completionNPC", "");
+        m_gameAvailableAfter = ini.GetDoubleValue(section.c_str(), "gameAvailableAfter", -1.0);
+        m_gameExpiresAt = ini.GetDoubleValue(section.c_str(), "gameExpiresAt", -1.0);
+        m_gameDuration = (float)ini.GetDoubleValue(section.c_str(), "gameDuration", 0.0);
+        m_gameDeadline = ini.GetDoubleValue(section.c_str(), "gameDeadline", -1.0);
+        m_generated = ini.GetBoolValue(section.c_str(), "generated", false);
 
         m_objectives.clear();
         m_prerequisites.clear();
@@ -1577,6 +1611,11 @@ bool QuestManager::evaluateCondition(const QuestCondition& condition) const {
             else result = (h >= condition.value || h <= condition.value2);
             break;
         }
+        case ConditionType::GameDay: {
+            const int day = hasProvided ? provided : m_gameDay;
+            result = day >= condition.value && (condition.value2 <= 0 || day <= condition.value2);
+            break;
+        }
         case ConditionType::Random:
         case ConditionType::Custom:
             return condition.check();
@@ -1751,32 +1790,36 @@ Quest* QuestManager::generateCustomQuest(const std::string& id, const std::strin
     return result;
 }
 
-void QuestManager::resetDailyQuests() {
+void QuestManager::resetDailyQuests() { resetQuestsOfType(QuestType::Daily); }
+
+void QuestManager::resetWeeklyQuests() { resetQuestsOfType(QuestType::Weekly); }
+
+void QuestManager::resetQuestsOfType(QuestType type) {
     for (auto& pair : m_quests) {
-        if (pair.second->getType() == QuestType::Daily) {
-            if (pair.second->getState() == QuestState::Completed ||
-                pair.second->getState() == QuestState::Rewarded) {
-                Quest* q = pair.second.get();
-                m_completedQuests.erase(std::remove(m_completedQuests.begin(), m_completedQuests.end(), q), m_completedQuests.end());
-                q->reset();
-            }
-        }
+        Quest* q = pair.second.get();
+        if (q->getType() != type || q->isGenerated()) continue;
+        const QuestState st = q->getState();
+        if (st != QuestState::Completed && st != QuestState::Rewarded && st != QuestState::Failed) continue;
+        m_completedQuests.erase(std::remove(m_completedQuests.begin(), m_completedQuests.end(), q), m_completedQuests.end());
+        m_failedQuests.erase(std::remove(m_failedQuests.begin(), m_failedQuests.end(), q), m_failedQuests.end());
+        q->reset();
     }
     scanAvailableQuests();
 }
 
-void QuestManager::resetWeeklyQuests() {
-    for (auto& pair : m_quests) {
-        if (pair.second->getType() == QuestType::Weekly) {
-            if (pair.second->getState() == QuestState::Completed ||
-                pair.second->getState() == QuestState::Rewarded) {
-                Quest* q = pair.second.get();
-                m_completedQuests.erase(std::remove(m_completedQuests.begin(), m_completedQuests.end(), q), m_completedQuests.end());
-                q->reset();
-            }
-        }
+void QuestManager::setGameTime(int day, float hour) {
+    const bool first = !m_hasGameTime;
+    const int previousDay = m_gameDay;
+    const int previousHour = static_cast<int>(m_timeOfDay);
+    m_gameDay = day < 1 ? 1 : day;
+    m_timeOfDay = hour;
+    m_hasGameTime = true;
+    if (!first && m_gameDay > previousDay) {
+        resetDailyQuests();
+        if ((m_gameDay - 1) / 7 > (previousDay - 1) / 7) resetWeeklyQuests();
+    } else if (first || previousHour != static_cast<int>(hour)) {
+        scanAvailableQuests();
     }
-    scanAvailableQuests();
 }
 
 bool QuestManager::canStartDaily(const std::string& questId) const {
@@ -1937,11 +1980,17 @@ nlohmann::json QuestManager::toJson() const {
     j["playerStats"]["faction"] = m_playerStats.faction;
     j["playerStats"]["class"] = m_playerStats.playerClass;
     j["playerStats"]["race"] = m_playerStats.race;
+    if (m_hasGameTime) j["gameTime"] = {{"day", m_gameDay}, {"hour", m_timeOfDay}};
     return j;
 }
 
 void QuestManager::fromJson(const nlohmann::json& j) {
     clearQuests();
+    m_hasGameTime = j.contains("gameTime");
+    if (m_hasGameTime) {
+        m_gameDay = j["gameTime"].value("day", 1);
+        m_timeOfDay = j["gameTime"].value("hour", 12.f);
+    }
     if (j.contains("quests")) {
         for (auto& [id, questJson] : j["quests"].items()) {
             registerQuest(Quest::fromJson(questJson));
@@ -2163,6 +2212,8 @@ void QuestManager::printQuestLog() const {
 void QuestManager::resetAll() {
     clearQuests();
     m_playerStats = PlayerStats();
+    m_hasGameTime = false;
+    m_gameDay = 1;
     m_activeQuests.clear();
     m_completedQuests.clear();
     m_availableQuests.clear();
@@ -2868,4 +2919,4 @@ void QuestViewer::render(sf::RenderWindow& window) {
 }
 
 } // namespace Quest
-} // namespace win
+} // namespace win
