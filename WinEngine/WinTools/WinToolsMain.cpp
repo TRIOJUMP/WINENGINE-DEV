@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cwchar>
 #include <cstdlib>
@@ -4803,6 +4804,7 @@ private:
             if (auto p = invokeNativeDialog(window,
                     {win::tools::WinToolsFileDialogKind::OpenLayoutFile, ""}, &err)) {
                 if (m_assembly.loadLayout(*p, &err)) {
+                    m_assemblyHistory.clear();
                     m_selectedAssemblyRoom = -1;
                     m_assemblyFitPending = true;
                     m_assemblyStatus = "Assemblage chargé : " + p->filename().u8string();

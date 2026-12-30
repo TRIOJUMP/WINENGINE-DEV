@@ -2,9 +2,11 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <tuple>
+#include <utility>
 
 namespace win::tools {
 
@@ -562,8 +564,7 @@ bool RoomAssembly::saveLayout(const std::filesystem::path& path, std::string* er
             {"x", r.position.x},
             {"y", r.position.y},
             {"rotation", r.rotation},
-            {"scale_x", r.scale.x},
-            {"scale_y", r.scale.y}
+            {"scale", r.scale}
         });
     }
     j["rooms"] = std::move(rooms);
@@ -595,16 +596,19 @@ bool RoomAssembly::loadLayout(const std::filesystem::path& path, std::string* er
             if (error) *error = "Format d'assemblage invalide (.wtlayout.json attendu).";
             return false;
         }
-        RoomAssembly loaded;
+        Settings loadedSettings = settings;
+        std::vector<Dungeon::RoomTemplate> loadedTemplates;
+        Dungeon::Layout loadedLayout;
+
         if (j.contains("settings") && j["settings"].is_object()) {
             const auto& s = j["settings"];
-            loaded.settings.seed = s.value("seed", 1u);
-            loaded.settings.roomCount = s.value("room_count", 8);
-            loaded.settings.startTemplate = s.value("start_template", 0);
-            loaded.settings.closeOpenDoors = s.value("close_open_doors", true);
-            loaded.settings.allowRotation = s.value("allow_rotation", false);
-            loaded.settings.checkDoorWidths = s.value("check_door_widths", true);
-            loaded.settings.balanceTemplates = s.value("balance_templates", true);
+            loadedSettings.seed = s.value("seed", 1u);
+            loadedSettings.roomCount = s.value("room_count", 8);
+            loadedSettings.startTemplate = s.value("start_template", 0);
+            loadedSettings.closeOpenDoors = s.value("close_open_doors", true);
+            loadedSettings.allowRotation = s.value("allow_rotation", false);
+            loadedSettings.checkDoorWidths = s.value("check_door_widths", true);
+            loadedSettings.balanceTemplates = s.value("balance_templates", true);
         }
         if (j.contains("templates") && j["templates"].is_array()) {
             for (const auto& t : j["templates"]) {
@@ -614,33 +618,67 @@ bool RoomAssembly::loadLayout(const std::filesystem::path& path, std::string* er
                 if (p.is_relative() && !path.parent_path().empty()) {
                     p = path.parent_path() / p;
                 }
+                Dungeon::RoomTemplate tmpl;
+                tmpl.mapPath = p.u8string();
+                tmpl.id = t.value("id", p.stem().u8string());
+                if (tmpl.id.empty()) tmpl.id = p.stem().u8string();
                 std::string tmplErr;
-                if (!loaded.addTemplate(p, &tmplErr)) {
+                if (!Dungeon::readTemplate(tmpl, &tmplErr)) {
                     if (error) *error = "Modèle introuvable : " + p.u8string();
                     return false;
                 }
+                const std::string base = tmpl.id;
+                for (int suffix = 2; std::any_of(loadedTemplates.begin(), loadedTemplates.end(),
+                         [&](const auto& other) { return other.id == tmpl.id; }); ++suffix) {
+                    tmpl.id = base + " (" + std::to_string(suffix) + ")";
+                }
+                loadedTemplates.push_back(std::move(tmpl));
             }
         }
         if (j.contains("rooms") && j["rooms"].is_array()) {
             for (const auto& r : j["rooms"]) {
                 const int ti = r.value("template_index", -1);
-                if (ti < 0 || static_cast<std::size_t>(ti) >= loaded.m_templates.size()) continue;
-                const auto& tmpl = loaded.m_templates[static_cast<std::size_t>(ti)];
+                if (ti < 0 || static_cast<std::size_t>(ti) >= loadedTemplates.size()) continue;
+                const auto& tmpl = loadedTemplates[static_cast<std::size_t>(ti)];
                 Dungeon::PlacedRoom placed;
                 placed.templateIndex = ti;
                 placed.position = {r.value("x", 0.f), r.value("y", 0.f)};
                 placed.rotation = r.value("rotation", 0);
-                placed.scale = {r.value("scale_x", tmpl.scale.x), r.value("scale_y", tmpl.scale.y)};
+                placed.scale = r.value("scale", r.value("scale_x", tmpl.scale));
                 placed.size = Dungeon::placedSize(tmpl, placed.rotation, placed.scale);
                 placed.links.assign(tmpl.connectors.size(), -1);
-                loaded.m_layout.rooms.push_back(std::move(placed));
+                loadedLayout.rooms.push_back(std::move(placed));
             }
         }
-        loaded.recomputeLinks();
-        if (!loaded.m_layout.rooms.empty() && !loaded.rebuildRooms(error)) {
+
+        // Sauvegarde de repli car RoomMaps n'est ni copiable ni déplaçable
+        const Settings prevSettings = settings;
+        auto prevTemplates = std::move(m_templates);
+        auto prevLayout = std::move(m_layout);
+        const auto prevUsage = m_usage;
+        const auto prevUnused = m_unused;
+
+        settings = loadedSettings;
+        m_templates = std::move(loadedTemplates);
+        m_layout = std::move(loadedLayout);
+        m_usage.clear();
+        m_unused.clear();
+        m_rooms.clear();
+
+        recomputeLinks();
+        if (!m_layout.rooms.empty() && !rebuildRooms(error)) {
+            settings = prevSettings;
+            m_templates = std::move(prevTemplates);
+            m_layout = std::move(prevLayout);
+            m_usage = prevUsage;
+            m_unused = prevUnused;
+            m_rooms.clear();
+            if (!m_layout.rooms.empty()) {
+                recomputeLinks();
+                (void)rebuildRooms(nullptr);
+            }
             return false;
         }
-        *this = std::move(loaded);
         return true;
     } catch (const std::exception& ex) {
         if (error) *error = std::string("Erreur lecture assemblage : ") + ex.what();
