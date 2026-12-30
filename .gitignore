@@ -1,8 +1,6 @@
-**/build/
-**/build-*/
-**/*.obj
-**/*.o
-**/*.a
-**/*.exe
-**/*.pdb
-**/*.log
+WinEngine/third_party/downloads/EOS-SDK-61032899-Release-v1.20.1.2.zip
+WinEngine/dist/WinEngine/examples/WinEngineDemo.exe
+WinEngine/dist/WinEngine/examples/WinEngineDemo-CodeBlocks.exe
+WinEngine/third_party/sources/kokoro-int8-multi-lang-v1_0.tar.bz2
+WinEngine/third_party/build/TGUI/src/CMakeFiles/tgui.dir/cmake_pch.hxx.gch
+WinEngine/assets/voices/kokoro-int8-multi-lang-v1_0/model.int8.onnx
