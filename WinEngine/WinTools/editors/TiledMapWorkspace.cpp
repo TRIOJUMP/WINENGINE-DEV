@@ -655,14 +655,10 @@ bool RoomAssembly::loadLayout(const std::filesystem::path& path, std::string* er
         const Settings prevSettings = settings;
         auto prevTemplates = std::move(m_templates);
         auto prevLayout = std::move(m_layout);
-        const auto prevUsage = m_usage;
-        const auto prevUnused = m_unused;
 
         settings = loadedSettings;
         m_templates = std::move(loadedTemplates);
         m_layout = std::move(loadedLayout);
-        m_usage.clear();
-        m_unused.clear();
         m_rooms.clear();
 
         recomputeLinks();
@@ -670,8 +666,6 @@ bool RoomAssembly::loadLayout(const std::filesystem::path& path, std::string* er
             settings = prevSettings;
             m_templates = std::move(prevTemplates);
             m_layout = std::move(prevLayout);
-            m_usage = prevUsage;
-            m_unused = prevUnused;
             m_rooms.clear();
             if (!m_layout.rooms.empty()) {
                 recomputeLinks();
