@@ -1,0 +1,9 @@
+{
+	"InstallScripts" : 
+	[
+		"C:/Dev/WinEngine/third_party/build/TGUI/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/TGUI/src/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/TGUI/gui-builder/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

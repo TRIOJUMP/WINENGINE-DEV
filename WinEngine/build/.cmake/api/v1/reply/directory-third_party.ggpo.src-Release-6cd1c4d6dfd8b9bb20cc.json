@@ -1,0 +1,66 @@
+{
+	"backtraceGraph" : 
+	{
+		"commands" : 
+		[
+			"install"
+		],
+		"files" : 
+		[
+			"third_party/sources/ggpo-7ddadef8546a7d99ff0b3530c6056bc8ee4b9c0a/src/CMakeLists.txt"
+		],
+		"nodes" : 
+		[
+			{
+				"file" : 0
+			},
+			{
+				"command" : 0,
+				"file" : 0,
+				"line" : 33,
+				"parent" : 0
+			},
+			{
+				"command" : 0,
+				"file" : 0,
+				"line" : 41,
+				"parent" : 0
+			}
+		]
+	},
+	"codemodelVersion" : 
+	{
+		"major" : 2,
+		"minor" : 12
+	},
+	"installers" : 
+	[
+		{
+			"backtrace" : 1,
+			"component" : "Unspecified",
+			"destination" : ".",
+			"paths" : 
+			[
+				"third_party/sources/ggpo-7ddadef8546a7d99ff0b3530c6056bc8ee4b9c0a/src/include"
+			],
+			"type" : "directory"
+		},
+		{
+			"backtrace" : 2,
+			"component" : "Unspecified",
+			"destination" : "lib",
+			"paths" : 
+			[
+				"third_party/ggpo/lib/x64/Release/libGGPO.a"
+			],
+			"targetId" : "GGPO::@26e301a2593d8fc7d900",
+			"targetIndex" : 18,
+			"type" : "target"
+		}
+	],
+	"paths" : 
+	{
+		"build" : "third_party/ggpo/src",
+		"source" : "third_party/sources/ggpo-7ddadef8546a7d99ff0b3530c6056bc8ee4b9c0a/src"
+	}
+}

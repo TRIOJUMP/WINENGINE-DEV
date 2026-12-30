@@ -1,0 +1,12 @@
+{
+	"InstallScripts" : 
+	[
+		"C:/Dev/WinEngine/third_party/build/Recast/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/Recast/DebugUtils/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/Recast/Detour/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/Recast/DetourCrowd/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/Recast/DetourTileCache/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/Recast/Recast/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

@@ -1,0 +1,222 @@
+Start testing: Dec 30 20:04 Afr. centrale Ouest
+----------------------------------------------------------
+1/8 Testing: WinToolsQtTests
+1/8 Test: WinToolsQtTests
+Command: "C:/Dev/WinEngine/build/WinTools/WinToolsQtTests.exe"
+Directory: C:/Dev/WinEngine/build/WinTools
+"WinToolsQtTests" start time: Dec 30 20:04 Afr. centrale Ouest
+Output:
+----------------------------------------------------------
+[37m2026-12-30 20:04:46.179 [INFO] [GEN] === WinEngine Logger Started ===[0m
+[37m2026-12-30 20:04:46.179 [INFO] [GEN] Log directory: logs/[0m
+[37m2026-12-30 20:04:46.179 [INFO] [GEN] ParticleSystem created[0m
+[37m2026-12-30 20:04:47.178 [INFO] [GEN] ParticleSystem destroyed[0m
+[37m2026-12-30 20:04:47.274 [INFO] [GEN] Character saved: C:/Users/MASSA-BEB/AppData/Local/Temp/WinToolsQtTests-GbJOFa\hero.character.json[0m
+[37m2026-12-30 20:04:47.276 [INFO] [GEN] Character loaded: C:/Users/MASSA-BEB/AppData/Local/Temp/WinToolsQtTests-GbJOFa\hero.character.json[0m
+[37m2026-12-30 20:04:47.410 [INFO] [GEN] ParticleSystem created[0m
+[37m2026-12-30 20:04:47.942 [INFO] [GEN] ParticleSystem destroyed[0m
+[37m2026-12-30 20:04:48.076 [INFO] [GEN] ParticleSystem created[0m
+[37m2026-12-30 20:04:49.519 [INFO] [GEN] ParticleSystem destroyed[0m
+[37m2026-12-30 20:04:49.676 [INFO] [GEN] ParticleSystem created[0m
+[37m2026-12-30 20:04:51.951 [INFO] [GEN] ParticleSystem destroyed[0m
+[37m2026-12-30 20:04:52.104 [INFO] [GEN] ParticleSystem created[0m
+[MapLoader] Map chargée: C:/Users/MASSA-BEB/AppData/Local/Temp/WinToolsQtTests-JnYFAm/runtime-entities.tmx
+  - Tilesets: 0
+  - Layers: 1
+  - Objects: 1
+  - Collisions: 0
+[MapLoader] Map chargée: C:/Users/MASSA-BEB/AppData/Local/Temp/WinToolsQtTests-JnYFAm\runtime-entities.tmx
+  - Tilesets: 0
+  - Layers: 2
+  - Objects: 2
+  - Collisions: 0
+[37m2026-12-30 20:04:53.391 [INFO] [GEN] ParticleSystem destroyed[0m
+[37m2026-12-30 20:04:53.527 [INFO] [GEN] ParticleSystem created[0m
+[37m2026-12-30 20:04:54.777 [INFO] [GEN] JSON config saved: fire_1 -> C:/Users/MASSA-BEB/AppData/Local/Temp/WinToolsQtTests-BSaICd/fire-effect.json[0m
+[37m2026-12-30 20:04:54.973 [INFO] [GEN] JSON config loaded: fire_1 <- C:/Users/MASSA-BEB/AppData/Local/Temp/WinToolsQtTests-BSaICd/fire-effect.json[0m
+[37m2026-12-30 20:04:55.074 [INFO] [GEN] ParticleSystem destroyed[0m
+[37m2026-12-30 20:04:55.208 [INFO] [GEN] ParticleSystem created[0m
+[37m2026-12-30 20:04:55.743 [INFO] [GEN] ParticleSystem destroyed[0m
+[37m2026-12-30 20:04:55.840 [INFO] [GEN] ParticleSystem created[0m
+[37m2026-12-30 20:04:56.318 [INFO] [GEN] ParticleSystem destroyed[0m
+WinToolsQtTests passed
+<end of output>
+Test time =  10.64 sec
+----------------------------------------------------------
+Test Passed.
+"WinToolsQtTests" end time: Dec 30 20:04 Afr. centrale Ouest
+"WinToolsQtTests" time elapsed: 00:00:10
+----------------------------------------------------------
+
+3/8 Testing: WinToolsAssetTests
+3/8 Test: WinToolsAssetTests
+Command: "C:/Dev/WinEngine/build/WinTools/WinToolsAssetTests.exe"
+Directory: C:/Dev/WinEngine/build/WinTools
+"WinToolsAssetTests" start time: Dec 30 20:04 Afr. centrale Ouest
+Output:
+----------------------------------------------------------
+[37m2026-12-30 20:04:56.723 [INFO] [GEN] === WinEngine Logger Started ===[0m
+[37m2026-12-30 20:04:56.723 [INFO] [GEN] Log directory: logs/[0m
+[37m2026-12-30 20:04:56.723 [INFO] [GEN] AnimationSystem created[0m
+[37m2026-12-30 20:04:56.802 [INFO] [GEN] AnimationSystem destroyed[0m
+[37m2026-12-30 20:04:56.802 [INFO] [GEN] AnimationSystem created[0m
+[MapLoader] Les deux backends sont demandes; WorldPhysics est selectionne et autoGenerateCollisions est ignore.
+[MapLoader] Map chargée: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-map-loader-test.tmx
+  - Tilesets: 0
+  - Layers: 1
+  - Objects: 1
+  - Collisions: 1
+[MapLoader] Map chargée: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-runtime-object-save.tmx
+  - Tilesets: 0
+  - Layers: 1
+  - Objects: 1
+  - Collisions: 0
+[MapLoader] Map chargée: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-runtime-object-save-copy.tmx
+  - Tilesets: 0
+  - Layers: 2
+  - Objects: 3
+  - Collisions: 0
+[MapLoader] Map chargée: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-runtime-object-save-copy.tmx
+  - Tilesets: 0
+  - Layers: 2
+  - Objects: 2
+  - Collisions: 0
+[MapLoader] Map chargée: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-tiled-workspace-test.tmx
+  - Tilesets: 0
+  - Layers: 1
+  - Objects: 1
+  - Collisions: 0
+[MapLoader] Map chargée: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-tiled-workspace-test.tmx
+  - Tilesets: 0
+  - Layers: 2
+  - Objects: 2
+  - Collisions: 0
+[MapLoader] Map chargée: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-tiled-workspace-test.tmx
+  - Tilesets: 0
+  - Layers: 2
+  - Objects: 2
+  - Collisions: 0
+ERROR: Failed to read file C:\Users\MASSA-~1\AppData\Local\Temp\missing-tiled-workspace-test.tmx
+[MapLoader] Impossible de charger: C:\Users\MASSA-~1\AppData\Local\Temp\missing-tiled-workspace-test.tmx
+[37m2026-12-30 20:04:56.849 [INFO] [GEN] AnimationSystem destroyed[0m
+[37m2026-12-30 20:04:56.937 [INFO] [GEN] ParticleSystem created[0m
+[37m2026-12-30 20:04:56.937 [INFO] [GEN] ParticleSystem destroyed[0m
+[MapLoader] CollisionSystem is not configured; existing registrations kept.
+[MapLoader] CollisionSystem is not configured; existing registrations kept.
+[MapLoader] Map chargée: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-room-map-test.tmx
+  - Tilesets: 0
+  - Layers: 1
+  - Objects: 2
+  - Collisions: 0
+[MapLoader] CollisionSystem is not configured; existing registrations kept.
+[MapLoader] CollisionSystem is not configured; existing registrations kept.
+[MapLoader] Map chargée: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-room-map-test.tmx
+  - Tilesets: 0
+  - Layers: 1
+  - Objects: 2
+  - Collisions: 0
+[Pathfinder] Initialized
+[Pathfinder] Building navmesh: 8 verts, 4 tris
+[Pathfinder] Grid: 132x68 cells, walkableH=8 walkableR=2
+[Pathfinder] PolyMesh: 12 verts, 6 polygons, Detail: 22 verts, 10 tris
+[Pathfinder] Navmesh built successfully!
+[Pathfinder] Initialized
+[Pathfinder] Triangle index count must be divisible by three
+[Pathfinder] Triangle index is outside the vertex array
+[Pathfinder] Geometry contains a non-finite vertex
+[37m2026-12-30 20:04:56.969 [INFO] [GEN] AnimationSystem created[0m
+[37m2026-12-30 20:04:56.969 [INFO] [GEN] EntityManager created[0m
+[37m2026-12-30 20:04:56.970 [INFO] [GEN] EntityManager destroyed[0m
+[37m2026-12-30 20:04:56.970 [INFO] [GEN] AnimationSystem destroyed[0m
+[37m2026-12-30 20:04:56.970 [INFO] [GEN] EntityManager created[0m
+[37m2026-12-30 20:04:56.970 [INFO] [GEN] EntityManager destroyed[0m
+[37m2026-12-30 20:04:57.050 [INFO] [GEN] Controller database loaded: 2225 entries.[0m
+[37m2026-12-30 20:04:57.050 [INFO] [GEN] InputManager created (SDL3 gamepads + SFML keyboard/mouse)[0m
+[37m2026-12-30 20:04:57.050 [INFO] [GEN] Replay loaded from JSON string: 2 frames[0m
+[37m2026-12-30 20:04:57.050 [INFO] [GEN] Started replay playback[0m
+[37m2026-12-30 20:04:57.050 [INFO] [GEN] Replay loaded from JSON string: 1 frames[0m
+[37m2026-12-30 20:04:57.050 [INFO] [GEN] Replay stopped[0m
+[37m2026-12-30 20:04:57.050 [INFO] [GEN] Started replay playback[0m
+[37m2026-12-30 20:04:57.119 [INFO] [GEN] Controller database loaded: 2225 entries.[0m
+[37m2026-12-30 20:04:57.119 [INFO] [GEN] InputManager created (SDL3 gamepads + SFML keyboard/mouse)[0m
+[37m2026-12-30 20:04:57.224 [INFO] [GEN] Controller database loaded: 2225 entries.[0m
+[37m2026-12-30 20:04:57.224 [INFO] [GEN] InputManager created (SDL3 gamepads + SFML keyboard/mouse)[0m
+[37m2026-12-30 20:04:57.326 [INFO] [GEN] Controller database loaded: 2225 entries.[0m
+[37m2026-12-30 20:04:57.326 [INFO] [GEN] InputManager created (SDL3 gamepads + SFML keyboard/mouse)[0m
+[37m2026-12-30 20:04:57.426 [INFO] [GEN] Controller database loaded: 2225 entries.[0m
+[37m2026-12-30 20:04:57.426 [INFO] [GEN] InputManager created (SDL3 gamepads + SFML keyboard/mouse)[0m
+[37m2026-12-30 20:04:57.591 [INFO] [GEN] Controller database loaded: 2225 entries.[0m
+[37m2026-12-30 20:04:57.591 [INFO] [GEN] InputManager created (SDL3 gamepads + SFML keyboard/mouse)[0m
+[37m2026-12-30 20:04:57.770 [INFO] [GEN] Controller database loaded: 2225 entries.[0m
+[37m2026-12-30 20:04:57.770 [INFO] [GEN] InputManager created (SDL3 gamepads + SFML keyboard/mouse)[0m
+[37m2026-12-30 20:04:57.972 [INFO] [GEN] Controller database loaded: 2225 entries.[0m
+[37m2026-12-30 20:04:57.973 [INFO] [GEN] InputManager created (SDL3 gamepads + SFML keyboard/mouse)[0m
+[37m2026-12-30 20:04:57.999 [INFO] [GEN] Bindings loaded from INI: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-direction-309087170906200.ini[0m
+[37m2026-12-30 20:04:58.152 [INFO] [GEN] Controller database loaded: 2225 entries.[0m
+[37m2026-12-30 20:04:58.152 [INFO] [GEN] InputManager created (SDL3 gamepads + SFML keyboard/mouse)[0m
+[37m2026-12-30 20:04:58.347 [INFO] [GEN] Controller database loaded: 2225 entries.[0m
+[37m2026-12-30 20:04:58.347 [INFO] [GEN] InputManager created (SDL3 gamepads + SFML keyboard/mouse)[0m
+[37m2026-12-30 20:04:58.347 [INFO] [GEN] Bindings loaded from INI: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-remap-309087578845400.ini[0m
+[37m2026-12-30 20:04:58.509 [INFO] [GEN] Controller database loaded: 2225 entries.[0m
+[37m2026-12-30 20:04:58.509 [INFO] [GEN] InputManager created (SDL3 gamepads + SFML keyboard/mouse)[0m
+[37m2026-12-30 20:04:58.683 [INFO] [GEN] Controller database loaded: 2225 entries.[0m
+[37m2026-12-30 20:04:58.683 [INFO] [GEN] InputManager created (SDL3 gamepads + SFML keyboard/mouse)[0m
+[37m2026-12-30 20:04:58.683 [INFO] [GEN] Replay loaded from JSON string: 1 frames[0m
+[91m2026-12-30 20:04:58.685 [ERROR] [GEN] Failed to parse replay JSON: frame is not an object[0m
+[93m2026-12-30 20:04:58.686 [WARN] [GEN] No recorded frames to save[0m
+[93m2026-12-30 20:04:58.686 [WARN] [GEN] No recorded frames to save[0m
+[37m2026-12-30 20:04:58.686 [INFO] [GEN] Started recording replay[0m
+[37m2026-12-30 20:04:58.687 [INFO] [GEN] Stopped recording replay. Frames: 1[0m
+[37m2026-12-30 20:04:58.688 [INFO] [GEN] Replay saved to: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-replay-309088087173300.json[0m
+[37m2026-12-30 20:04:58.840 [INFO] [GEN] Controller database loaded: 2225 entries.[0m
+[37m2026-12-30 20:04:58.840 [INFO] [GEN] InputManager created (SDL3 gamepads + SFML keyboard/mouse)[0m
+[37m2026-12-30 20:04:58.842 [INFO] [GEN] Replay loaded from JSON string: 1 frames[0m
+[37m2026-12-30 20:04:58.842 [INFO] [GEN] Started replay playback[0m
+[37m2026-12-30 20:04:59.033 [INFO] [GEN] Controller database loaded: 2225 entries.[0m
+[37m2026-12-30 20:04:59.033 [INFO] [GEN] InputManager created (SDL3 gamepads + SFML keyboard/mouse)[0m
+[37m2026-12-30 20:04:59.039 [INFO] [GEN] Bindings loaded from INI: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-input-overlay-309088433668600.ini[0m
+[37m2026-12-30 20:04:59.039 [INFO] [GEN] Combo registered: preserved[0m
+[37m2026-12-30 20:04:59.039 [INFO] [GEN] Combos loaded from INI: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-input-overlay-309088433668600.ini[0m
+[37m2026-12-30 20:04:59.039 [INFO] [GEN] Combo registered: preserved[0m
+[37m2026-12-30 20:04:59.050 [INFO] [GEN] Gamepad mappings loaded from: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-input-309088440447800.ini[0m
+[37m2026-12-30 20:04:59.053 [INFO] [GEN] Gamepad mappings loaded from: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-input-309088440447800.ini.legacy[0m
+[37m2026-12-30 20:04:59.054 [INFO] [GEN] InputManager destroyed[0m
+[37m2026-12-30 20:04:59.054 [INFO] [GEN] InputManager destroyed[0m
+[37m2026-12-30 20:04:59.054 [INFO] [GEN] InputManager destroyed[0m
+[37m2026-12-30 20:04:59.055 [INFO] [GEN] InputManager destroyed[0m
+[37m2026-12-30 20:04:59.055 [INFO] [GEN] InputManager destroyed[0m
+[37m2026-12-30 20:04:59.055 [INFO] [GEN] InputManager destroyed[0m
+[37m2026-12-30 20:04:59.055 [INFO] [GEN] InputManager destroyed[0m
+[37m2026-12-30 20:04:59.055 [INFO] [GEN] InputManager destroyed[0m
+[37m2026-12-30 20:04:59.055 [INFO] [GEN] InputManager destroyed[0m
+[37m2026-12-30 20:04:59.055 [INFO] [GEN] InputManager destroyed[0m
+[37m2026-12-30 20:04:59.055 [INFO] [GEN] InputManager destroyed[0m
+[37m2026-12-30 20:04:59.055 [INFO] [GEN] InputManager destroyed[0m
+[37m2026-12-30 20:04:59.055 [INFO] [GEN] InputManager destroyed[0m
+[37m2026-12-30 20:04:59.063 [INFO] [GEN] InputManager destroyed[0m
+WinTools vertical-slice tests passed
+<end of output>
+Test time =   2.76 sec
+----------------------------------------------------------
+Test Passed.
+"WinToolsAssetTests" end time: Dec 30 20:04 Afr. centrale Ouest
+"WinToolsAssetTests" time elapsed: 00:00:02
+----------------------------------------------------------
+
+4/8 Testing: WinToolsEntityColliderTests
+4/8 Test: WinToolsEntityColliderTests
+Command: "C:/Dev/WinEngine/build/WinTools/WinToolsEntityColliderTests.exe"
+Directory: C:/Dev/WinEngine/build/WinTools
+"WinToolsEntityColliderTests" start time: Dec 30 20:04 Afr. centrale Ouest
+Output:
+----------------------------------------------------------
+25 ok 0 bad
+<end of output>
+Test time =   0.14 sec
+----------------------------------------------------------
+Test Passed.
+"WinToolsEntityColliderTests" end time: Dec 30 20:04 Afr. centrale Ouest
+"WinToolsEntityColliderTests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 30 20:04 Afr. centrale Ouest

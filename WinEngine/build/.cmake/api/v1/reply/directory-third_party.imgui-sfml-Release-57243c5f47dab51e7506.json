@@ -1,0 +1,93 @@
+{
+	"backtraceGraph" : 
+	{
+		"commands" : 
+		[
+			"install"
+		],
+		"files" : 
+		[
+			"third_party/sources/imgui-sfml-3.0/CMakeLists.txt"
+		],
+		"nodes" : 
+		[
+			{
+				"file" : 0
+			},
+			{
+				"command" : 0,
+				"file" : 0,
+				"line" : 125,
+				"parent" : 0
+			},
+			{
+				"command" : 0,
+				"file" : 0,
+				"line" : 133,
+				"parent" : 0
+			}
+		]
+	},
+	"codemodelVersion" : 
+	{
+		"major" : 2,
+		"minor" : 12
+	},
+	"installers" : 
+	[
+		{
+			"backtrace" : 1,
+			"component" : "Unspecified",
+			"destination" : "lib",
+			"paths" : 
+			[
+				"third_party/imgui-sfml/libImGui-SFML.a"
+			],
+			"targetId" : "ImGui-SFML::@f8bcd3a0bbcad03bf2f2",
+			"targetIndex" : 20,
+			"type" : "target"
+		},
+		{
+			"backtrace" : 1,
+			"component" : "Unspecified",
+			"destination" : "include",
+			"paths" : 
+			[
+				"third_party/sources/imgui-sfml-3.0/imgui-SFML.h",
+				"third_party/sources/imgui-sfml-3.0/imgui-SFML_export.h",
+				"third_party/sources/imgui-1.91.9b/imconfig.h",
+				"third_party/sources/imgui-1.91.9b/imgui.h",
+				"third_party/sources/imgui-1.91.9b/imgui_internal.h",
+				"third_party/sources/imgui-1.91.9b/imstb_rectpack.h",
+				"third_party/sources/imgui-1.91.9b/imstb_textedit.h",
+				"third_party/sources/imgui-1.91.9b/imstb_truetype.h",
+				"third_party/sources/imgui-1.91.9b/misc/cpp/imgui_stdlib.h",
+				"third_party/sources/imgui-sfml-3.0/imconfig-SFML.h"
+			],
+			"type" : "file"
+		},
+		{
+			"backtrace" : 2,
+			"component" : "Unspecified",
+			"destination" : "lib/cmake/ImGui-SFML",
+			"exportName" : "ImGui-SFML",
+			"exportTargets" : 
+			[
+				{
+					"id" : "ImGui-SFML::@f8bcd3a0bbcad03bf2f2",
+					"index" : 20
+				}
+			],
+			"paths" : 
+			[
+				"third_party/imgui-sfml/CMakeFiles/Export/761a6a4c7704629aea6d1d08969b2ac8/ImGui-SFMLConfig.cmake"
+			],
+			"type" : "export"
+		}
+	],
+	"paths" : 
+	{
+		"build" : "third_party/imgui-sfml",
+		"source" : "third_party/sources/imgui-sfml-3.0"
+	}
+}

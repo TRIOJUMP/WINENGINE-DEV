@@ -1,0 +1,122 @@
+{
+	"abstract" : true,
+	"artifacts" : 
+	[
+		{
+			"path" : "C:/Dev/WinEngine/third_party/install/lib/libDebugUtils.a"
+		}
+	],
+	"backtrace" : 5,
+	"backtraceGraph" : 
+	{
+		"commands" : 
+		[
+			"add_library",
+			"include",
+			"find_package",
+			"set_target_properties"
+		],
+		"files" : 
+		[
+			"third_party/install/lib/cmake/recastnavigation/recastnavigation-targets.cmake",
+			"third_party/install/lib/cmake/recastnavigation/recastnavigation-config.cmake",
+			"CMakeLists.txt"
+		],
+		"nodes" : 
+		[
+			{
+				"file" : 2
+			},
+			{
+				"command" : 2,
+				"file" : 2,
+				"line" : 75,
+				"parent" : 0
+			},
+			{
+				"file" : 1,
+				"parent" : 1
+			},
+			{
+				"command" : 1,
+				"file" : 1,
+				"line" : 27,
+				"parent" : 2
+			},
+			{
+				"file" : 0,
+				"parent" : 3
+			},
+			{
+				"command" : 0,
+				"file" : 0,
+				"line" : 59,
+				"parent" : 4
+			},
+			{
+				"command" : 3,
+				"file" : 0,
+				"line" : 61,
+				"parent" : 4
+			}
+		]
+	},
+	"codemodelVersion" : 
+	{
+		"major" : 2,
+		"minor" : 12
+	},
+	"id" : "RecastNavigation::DebugUtils::@6890427a1f51a3e7e1df",
+	"imported" : true,
+	"interfaceCompileDependencies" : 
+	[
+		{
+			"backtrace" : 6,
+			"id" : "RecastNavigation::Recast::@6890427a1f51a3e7e1df"
+		},
+		{
+			"backtrace" : 6,
+			"id" : "RecastNavigation::Detour::@6890427a1f51a3e7e1df"
+		},
+		{
+			"backtrace" : 6,
+			"id" : "RecastNavigation::DetourTileCache::@6890427a1f51a3e7e1df"
+		}
+	],
+	"interfaceIncludes" : 
+	[
+		{
+			"isSystem" : true,
+			"path" : "C:/Dev/WinEngine/third_party/install/include"
+		},
+		{
+			"isSystem" : true,
+			"path" : "C:/Dev/WinEngine/third_party/install/include/recastnavigation"
+		}
+	],
+	"interfaceLinkLibraries" : 
+	[
+		{
+			"backtrace" : 6,
+			"id" : "RecastNavigation::Recast::@6890427a1f51a3e7e1df"
+		},
+		{
+			"backtrace" : 6,
+			"id" : "RecastNavigation::Detour::@6890427a1f51a3e7e1df"
+		},
+		{
+			"backtrace" : 6,
+			"id" : "RecastNavigation::DetourTileCache::@6890427a1f51a3e7e1df"
+		}
+	],
+	"local" : true,
+	"name" : "RecastNavigation::DebugUtils",
+	"nameOnDisk" : "libDebugUtils.a",
+	"paths" : 
+	{
+		"build" : ".",
+		"source" : "."
+	},
+	"sources" : [],
+	"type" : "STATIC_LIBRARY"
+}

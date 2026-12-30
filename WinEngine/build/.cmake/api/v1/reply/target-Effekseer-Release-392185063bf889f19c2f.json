@@ -1,0 +1,69 @@
+{
+	"abstract" : true,
+	"artifacts" : 
+	[
+		{
+			"path" : "C:/Dev/WinEngine/third_party/install/lib/libEffekseer.a"
+		}
+	],
+	"backtrace" : 3,
+	"backtraceGraph" : 
+	{
+		"commands" : 
+		[
+			"add_library",
+			"find_package"
+		],
+		"files" : 
+		[
+			"third_party/install/lib/cmake/Effekseer-config.cmake",
+			"CMakeLists.txt"
+		],
+		"nodes" : 
+		[
+			{
+				"file" : 1
+			},
+			{
+				"command" : 1,
+				"file" : 1,
+				"line" : 78,
+				"parent" : 0
+			},
+			{
+				"file" : 0,
+				"parent" : 1
+			},
+			{
+				"command" : 0,
+				"file" : 0,
+				"line" : 58,
+				"parent" : 2
+			}
+		]
+	},
+	"codemodelVersion" : 
+	{
+		"major" : 2,
+		"minor" : 12
+	},
+	"id" : "Effekseer::@6890427a1f51a3e7e1df",
+	"imported" : true,
+	"interfaceIncludes" : 
+	[
+		{
+			"isSystem" : true,
+			"path" : "C:/Dev/WinEngine/third_party/install/include"
+		}
+	],
+	"local" : true,
+	"name" : "Effekseer",
+	"nameOnDisk" : "libEffekseer.a",
+	"paths" : 
+	{
+		"build" : ".",
+		"source" : "."
+	},
+	"sources" : [],
+	"type" : "STATIC_LIBRARY"
+}

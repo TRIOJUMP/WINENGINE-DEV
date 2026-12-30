@@ -1,0 +1,58 @@
+{
+	"backtrace" : 0,
+	"backtraceGraph" : 
+	{
+		"commands" : [],
+		"files" : 
+		[
+			"WinTools/CMakeLists.txt"
+		],
+		"nodes" : 
+		[
+			{
+				"file" : 0
+			}
+		]
+	},
+	"codemodelVersion" : 
+	{
+		"major" : 2,
+		"minor" : 12
+	},
+	"dependencies" : 
+	[
+		{
+			"backtrace" : 0,
+			"id" : "WinEngine::@6890427a1f51a3e7e1df"
+		}
+	],
+	"id" : "WinToolsQtTests_autogen_timestamp_deps::@f4083849e80b8f71e126",
+	"isGeneratorProvided" : true,
+	"name" : "WinToolsQtTests_autogen_timestamp_deps",
+	"orderDependencies" : 
+	[
+		{
+			"backtrace" : 0,
+			"id" : "Qt6::moc::@f4083849e80b8f71e126"
+		},
+		{
+			"backtrace" : 0,
+			"id" : "Qt6::uic::@f4083849e80b8f71e126"
+		},
+		{
+			"backtrace" : 0,
+			"id" : "Qt6::Widgets::@f4083849e80b8f71e126"
+		},
+		{
+			"backtrace" : 0,
+			"id" : "WinEngine::@6890427a1f51a3e7e1df"
+		}
+	],
+	"paths" : 
+	{
+		"build" : "WinTools",
+		"source" : "WinTools"
+	},
+	"sources" : [],
+	"type" : "UTILITY"
+}

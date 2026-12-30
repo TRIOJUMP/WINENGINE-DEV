@@ -1,0 +1,100 @@
+{
+	"backtrace" : 0,
+	"backtraceGraph" : 
+	{
+		"commands" : [],
+		"files" : 
+		[
+			"WinTools/CMakeLists.txt"
+		],
+		"nodes" : 
+		[
+			{
+				"file" : 0
+			}
+		]
+	},
+	"codemodelVersion" : 
+	{
+		"major" : 2,
+		"minor" : 12
+	},
+	"dependencies" : 
+	[
+		{
+			"id" : "WinTools_autogen_timestamp_deps::@f4083849e80b8f71e126"
+		}
+	],
+	"id" : "WinTools_autogen::@f4083849e80b8f71e126",
+	"isGeneratorProvided" : true,
+	"name" : "WinTools_autogen",
+	"orderDependencies" : 
+	[
+		{
+			"id" : "Qt6::moc::@f4083849e80b8f71e126"
+		},
+		{
+			"id" : "Qt6::uic::@f4083849e80b8f71e126"
+		},
+		{
+			"id" : "WinTools_autogen_timestamp_deps::@f4083849e80b8f71e126"
+		}
+	],
+	"paths" : 
+	{
+		"build" : "WinTools",
+		"source" : "WinTools"
+	},
+	"sourceGroups" : 
+	[
+		{
+			"name" : "",
+			"sourceIndexes" : 
+			[
+				0
+			]
+		},
+		{
+			"name" : "CMake Rules",
+			"sourceIndexes" : 
+			[
+				1,
+				2
+			]
+		}
+	],
+	"sources" : 
+	[
+		{
+			"backtrace" : 0,
+			"backtraces" : 
+			[
+				0
+			],
+			"isGenerated" : true,
+			"path" : "build/WinTools/CMakeFiles/WinTools_autogen",
+			"sourceGroupIndex" : 0
+		},
+		{
+			"backtrace" : 0,
+			"backtraces" : 
+			[
+				0
+			],
+			"isGenerated" : true,
+			"path" : "build/WinTools/CMakeFiles/WinTools_autogen.rule",
+			"sourceGroupIndex" : 1
+		},
+		{
+			"backtrace" : 0,
+			"backtraces" : 
+			[
+				0
+			],
+			"isGenerated" : true,
+			"path" : "build/WinTools/WinTools_autogen/timestamp.rule",
+			"sourceGroupIndex" : 1
+		}
+	],
+	"type" : "UTILITY"
+}

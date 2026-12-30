@@ -1,0 +1,12 @@
+{
+	"InstallScripts" : 
+	[
+		"C:/Dev/WinEngine/build/cmake_install.cmake",
+		"C:/Dev/WinEngine/build/third_party/ggpo/cmake_install.cmake",
+		"C:/Dev/WinEngine/build/third_party/ggpo/src/cmake_install.cmake",
+		"C:/Dev/WinEngine/build/third_party/ggpo/src/apps/vectorwar/cmake_install.cmake",
+		"C:/Dev/WinEngine/build/third_party/imgui-sfml/cmake_install.cmake",
+		"C:/Dev/WinEngine/build/WinTools/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

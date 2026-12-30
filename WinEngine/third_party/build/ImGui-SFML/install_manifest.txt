@@ -1,0 +1,13 @@
+C:/Dev/WinEngine/third_party/install/lib/libImGui-SFML.a
+C:/Dev/WinEngine/third_party/install/include/imgui-SFML.h
+C:/Dev/WinEngine/third_party/install/include/imgui-SFML_export.h
+C:/Dev/WinEngine/third_party/install/include/imconfig.h
+C:/Dev/WinEngine/third_party/install/include/imgui.h
+C:/Dev/WinEngine/third_party/install/include/imgui_internal.h
+C:/Dev/WinEngine/third_party/install/include/imstb_rectpack.h
+C:/Dev/WinEngine/third_party/install/include/imstb_textedit.h
+C:/Dev/WinEngine/third_party/install/include/imstb_truetype.h
+C:/Dev/WinEngine/third_party/install/include/imgui_stdlib.h
+C:/Dev/WinEngine/third_party/install/include/imconfig-SFML.h
+C:/Dev/WinEngine/third_party/install/lib/cmake/ImGui-SFML/ImGui-SFMLConfig.cmake
+C:/Dev/WinEngine/third_party/install/lib/cmake/ImGui-SFML/ImGui-SFMLConfig-release.cmake

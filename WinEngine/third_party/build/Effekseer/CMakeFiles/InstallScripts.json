@@ -1,0 +1,20 @@
+{
+	"InstallScripts" : 
+	[
+		"C:/Dev/WinEngine/third_party/build/Effekseer/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/Effekseer/src/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/Effekseer/src/Effekseer/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/Effekseer/src/EffekseerRendererCommon/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/Effekseer/src/3rdParty/LLGI/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/Effekseer/src/3rdParty/LLGI/src/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/Effekseer/src/EffekseerRendererLLGI/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/Effekseer/src/EffekseerRendererDX9/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/Effekseer/src/EffekseerRendererDX11/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/Effekseer/src/EffekseerRendererGL/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/Effekseer/src/EffekseerRendererDX12/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/Effekseer/src/EffekseerSoundAL/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/Effekseer/src/EffekseerSoundDSound/cmake_install.cmake",
+		"C:/Dev/WinEngine/third_party/build/Effekseer/src/EffekseerSoundXAudio2/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

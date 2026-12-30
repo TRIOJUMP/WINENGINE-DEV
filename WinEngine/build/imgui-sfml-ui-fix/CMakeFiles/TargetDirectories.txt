@@ -1,0 +1,8 @@
+C:/Dev/WinEngine/build/imgui-sfml-ui-fix/CMakeFiles/ImGui-SFML.dir
+C:/Dev/WinEngine/build/imgui-sfml-ui-fix/CMakeFiles/tidy.dir
+C:/Dev/WinEngine/build/imgui-sfml-ui-fix/CMakeFiles/edit_cache.dir
+C:/Dev/WinEngine/build/imgui-sfml-ui-fix/CMakeFiles/rebuild_cache.dir
+C:/Dev/WinEngine/build/imgui-sfml-ui-fix/CMakeFiles/list_install_components.dir
+C:/Dev/WinEngine/build/imgui-sfml-ui-fix/CMakeFiles/install.dir
+C:/Dev/WinEngine/build/imgui-sfml-ui-fix/CMakeFiles/install/local.dir
+C:/Dev/WinEngine/build/imgui-sfml-ui-fix/CMakeFiles/install/strip.dir

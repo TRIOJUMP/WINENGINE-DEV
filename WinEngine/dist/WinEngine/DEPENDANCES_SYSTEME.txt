@@ -1,0 +1,107 @@
+WinEngine - dependances systeme de liaison
+
+Archive fournie :
+  bin\libWinEngine.a
+
+Lua 5.4 et les bibliotheques tierces statiques sont deja fusionnees dans cette archive.
+Ne pas ajouter -llua5.4 ni les bibliotheques SFML, SDL, TGUI, Effekseer ou Recast une seconde fois.
+
+Compilateur requis :
+  MinGW-w64 UCRT64 (MSYS2), compatible avec celui ayant compile l'archive.
+
+La commande de liaison doit inclure les bibliotheques systeme Windows ci-dessous.
+Avec g++, placer ces options apres les fichiers source et bin\libWinEngine.a :
+
+  -lopengl32
+  -lwinmm
+  -lole32
+  -loleaut32
+  -lavrt
+  -ldwrite
+  -lrpcrt4
+  -lversion
+  -lshlwapi
+  -lws2_32
+  -lsetupapi
+  -lcfgmgr32
+  -luser32
+  -lgdi32
+  -lcomdlg32
+  -limm32
+  -luuid
+  -ld3d11
+  -ldxgi
+  -ldwmapi
+  -lntdll
+  -lsecur32
+  -lcrypt32
+  -ladvapi32
+  -lws2_32
+  -lcrypt32
+
+Le dossier include contient les en-tetes installes de WinEngine et de ses dependances.
+Ajouter les chemins d'inclusion suivants
+(-Iinclude -Iinclude\lua5.4 -Iinclude\Effekseer -Iinclude\EffekseerRendererGL),
+et definir SFML_STATIC lors de la compilation. Les en-tetes miniaudio et stb_vorbis
+sont places dans include\win\Audio; AudioManager les inclut depuis ce dossier.
+
+GGPO est compile et fusionne dans libWinEngine.a. Ses en-tetes ggponet.h et
+GGPOIntegration.hpp sont fournis dans include. La dependance est telechargee depuis
+le depot officiel GGPO et construite avec MinGW UCRT64.
+
+Integration EOS (optionnelle)
+-----------------------------
+Le SDK officiel EOS n'est pas inclus dans cette distribution. Pour recompiler le
+projet complet avec EOS active, obtenir le SDK depuis Epic Developer Portal et
+definir WINENGINE_EOS_SDK_ROOT vers son dossier SDK, qui doit contenir les
+sous-dossiers Include, Lib et Bin. Le chemin du SDK est propre a chaque machine;
+ne pas reprendre un chemin local d'une autre installation.
+Pour recompiler WinEngine avec EOS active :
+
+  cmake --preset winengine-ucrt64 -DWINENGINE_ENABLE_EOS=ON -DWINENGINE_EOS_SDK_ROOT="C:/chemin/vers/SDK"
+  cmake --build --preset winengine-ucrt64 --clean-first --parallel 4
+
+Pour compiler une application qui utilise EOS, ajouter le dossier Include du SDK
+aux chemins d'inclusion et lier l'import library officielle apres libWinEngine.a :
+
+  -I"<SDK>\Include"
+  "<SDK>\Lib\EOSSDK-Win64-Shipping.lib"
+
+EOSSDK-Win64-Shipping.lib est une bibliotheque d'import, pas une bibliotheque
+statique. Elle ne peut pas etre fusionnee dans libWinEngine.a. Copier aussi
+<SDK>\Bin\EOSSDK-Win64-Shipping.dll a cote de l'executable client.
+
+Verification effectuee : liaison MinGW avec l'import library, puis appels directs
+a EOS_Initialize et EOS_Shutdown; les deux ont retourne EOS_Success. Ce test local
+ne valide pas une connexion aux services Epic. Les tests de connexion en ligne
+necessitent des identifiants de produit Epic valides. Ne pas inscrire de secrets
+client dans le depot ou dans une application distribuee.
+
+Limite du code WinEngine actuel : EOSManager::login, createLobby et joinLobby ne
+font pas encore les appels EOS Connect/Lobby correspondants; ce sont des
+implementations provisoires. Leur compilation ne signifie pas que l'authentification
+ou les salons en ligne sont deja fonctionnels.
+
+Code::Blocks :
+  Ajouter bin dans Search directories > Linker.
+  Dans Linker settings, mettre WinEngine en premier, puis ajouter les bibliotheques
+  systeme ci-dessus sans le prefixe -l (par exemple : setupapi, dwrite, rpcrt4).
+
+DLL runtime MinGW UCRT64 fournies avec l'archive :
+  bin\libstdc++-6.dll
+  bin\libgcc_s_seh-1.dll
+  bin\libwinpthread-1.dll
+
+Des copies sont aussi placees dans examples\ pour que WinEngineDemo.exe puisse
+demarrer sans installation UCRT64 separee.
+
+Tout executable client depend encore de ces DLL runtime MinGW :
+  libstdc++-6.dll
+  libgcc_s_seh-1.dll
+  libwinpthread-1.dll
+
+Pour les trouver a l'execution, ajouter le dossier bin de cette archive au PATH ou
+copier ces DLL a cote de l'executable client.
+
+Exemple Code::Blocks deja configure :
+  examples\WinEngineDemo.cbp (profil compilateur MSYS2 UCRT64 requis).

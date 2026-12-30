@@ -1,0 +1,62 @@
+Start testing: Dec 28 04:27 Afr. centrale Ouest
+----------------------------------------------------------
+1/2 Testing: WinToolsAssetTests
+1/2 Test: WinToolsAssetTests
+Command: "C:/Dev/WinEngine/build/WinTools/WinToolsAssetTests.exe"
+Directory: C:/Dev/WinEngine/build/WinTools
+"WinToolsAssetTests" start time: Dec 28 04:27 Afr. centrale Ouest
+Output:
+----------------------------------------------------------
+[MapLoader] Les deux backends sont demandes; WorldPhysics est selectionne et autoGenerateCollisions est ignore.
+[MapLoader] Map chargée: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-map-loader-test.tmx
+  - Tilesets: 0
+  - Layers: 1
+  - Objects: 1
+  - Collisions: 1
+[MapLoader] CollisionSystem is not configured; existing registrations kept.
+[MapLoader] CollisionSystem is not configured; existing registrations kept.
+[MapLoader] Map chargée: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-room-map-test.tmx
+  - Tilesets: 0
+  - Layers: 1
+  - Objects: 2
+  - Collisions: 0
+[MapLoader] CollisionSystem is not configured; existing registrations kept.
+[MapLoader] CollisionSystem is not configured; existing registrations kept.
+[MapLoader] Map chargée: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-room-map-test.tmx
+  - Tilesets: 0
+  - Layers: 1
+  - Objects: 2
+  - Collisions: 0
+[Pathfinder] Initialized
+[Pathfinder] Building navmesh: 8 verts, 4 tris
+[Pathfinder] Grid: 132x68 cells, walkableH=8 walkableR=2
+[Pathfinder] PolyMesh: 12 verts, 6 polygons, Detail: 22 verts, 10 tris
+[Pathfinder] Navmesh built successfully!
+[37m2026-12-28 04:27:56.035 [INFO] [GEN] === WinEngine Logger Started ===[0m
+[37m2026-12-28 04:27:56.035 [INFO] [GEN] Log directory: logs/[0m
+[37m2026-12-28 04:27:56.035 [INFO] [GEN] AnimationSystem created[0m
+[37m2026-12-28 04:27:56.035 [INFO] [GEN] EntityManager created[0m
+[37m2026-12-28 04:27:56.035 [INFO] [GEN] EntityManager destroyed[0m
+[37m2026-12-28 04:27:56.035 [INFO] [GEN] AnimationSystem destroyed[0m
+[37m2026-12-28 04:27:56.036 [INFO] [GEN] EntityManager created[0m
+[37m2026-12-28 04:27:56.036 [INFO] [GEN] EntityManager destroyed[0m
+[37m2026-12-28 04:27:56.100 [INFO] [GEN] Controller database loaded: 2225 entries.[0m
+[37m2026-12-28 04:27:56.100 [INFO] [GEN] InputManager created (SDL3 gamepads + SFML keyboard/mouse)[0m
+[37m2026-12-28 04:27:56.100 [INFO] [GEN] Replay loaded from JSON string: 2 frames[0m
+[37m2026-12-28 04:27:56.100 [INFO] [GEN] Started replay playback[0m
+[37m2026-12-28 04:27:56.100 [INFO] [GEN] Shortcut: Space[0m
+[37m2026-12-28 04:27:56.100 [INFO] [GEN] Replay loaded from JSON string: 1 frames[0m
+[37m2026-12-28 04:27:56.100 [INFO] [GEN] Replay stopped[0m
+[37m2026-12-28 04:27:56.100 [INFO] [GEN] Started replay playback[0m
+[37m2026-12-28 04:27:56.107 [INFO] [GEN] Gamepad mappings loaded from: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-input-80049552475000.ini[0m
+[37m2026-12-28 04:27:56.109 [INFO] [GEN] Gamepad mappings loaded from: C:\Users\MASSA-~1\AppData\Local\Temp\wintools-input-80049552475000.ini.legacy[0m
+[37m2026-12-28 04:27:56.112 [INFO] [GEN] InputManager destroyed[0m
+WinTools vertical-slice tests passed
+<end of output>
+Test time =   0.36 sec
+----------------------------------------------------------
+Test Passed.
+"WinToolsAssetTests" end time: Dec 28 04:27 Afr. centrale Ouest
+"WinToolsAssetTests" time elapsed: 00:00:00
+----------------------------------------------------------
+

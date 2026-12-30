@@ -1,0 +1,36 @@
+WinEngine GGPO two-peer loopback harness
+Transport: real GGPO P2P UDP over 127.0.0.1; no external endpoint.
+The test deliberately advances peer 1 ahead to force prediction and rollback.
+Winsock initialized (2.2).
+[Peer 1] creating session.
+[Peer 1] session created.
+[Peer 2] creating session.
+[Peer 2] session created.
+[Peer 1] added player 1.
+[Peer 1] added player 2.
+[Peer 1] players configured on UDP 52300; local player 1, peer port 52301
+[Peer 2] added player 1.
+[Peer 2] added player 2.
+[Peer 2] players configured on UDP 52301; local player 2, peer port 52300
+[Peer 2] EVENT connected
+[Peer 2] EVENT synchronizing
+[Peer 1] EVENT connected
+[Peer 1] EVENT synchronizing
+[Peer 2] EVENT synchronizing
+[Peer 1] EVENT synchronizing
+[Peer 2] EVENT synchronizing
+[Peer 1] EVENT synchronizing
+[Peer 2] EVENT synchronizing
+[Peer 1] EVENT synchronizing
+[Peer 2] EVENT synchronized
+[Peer 2] EVENT running
+[Peer 1] EVENT synchronized
+[Peer 1] EVENT running
+PASS: both peers connected, synchronized, and entered RUNNING.
+Lag phase: peer 1 advanced 5 frames while peer 2 did not simulate.
+[Peer 1] EVENT timesync
+[Peer 1] summary: events connected=1, synchronizing=4, synchronized=1, running=1; frames simulated=120, normal=120, rollback replays=705, saves=826, loads=120
+[Peer 2] summary: events connected=1, synchronizing=4, synchronized=1, running=1; frames simulated=120, normal=120, rollback replays=0, saves=121, loads=0
+Rollback observed: yes (state load callback ran)
+Peers converged: yes
+PASS: real GGPO frames, rollback, and deterministic state convergence.

@@ -1,0 +1,8 @@
+C:/Dev/WinEngine/third_party/build/ImGui-SFML/CMakeFiles/ImGui-SFML.dir
+C:/Dev/WinEngine/third_party/build/ImGui-SFML/CMakeFiles/tidy.dir
+C:/Dev/WinEngine/third_party/build/ImGui-SFML/CMakeFiles/edit_cache.dir
+C:/Dev/WinEngine/third_party/build/ImGui-SFML/CMakeFiles/rebuild_cache.dir
+C:/Dev/WinEngine/third_party/build/ImGui-SFML/CMakeFiles/list_install_components.dir
+C:/Dev/WinEngine/third_party/build/ImGui-SFML/CMakeFiles/install.dir
+C:/Dev/WinEngine/third_party/build/ImGui-SFML/CMakeFiles/install/local.dir
+C:/Dev/WinEngine/third_party/build/ImGui-SFML/CMakeFiles/install/strip.dir

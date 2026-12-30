@@ -1,0 +1,85 @@
+{
+	"abstract" : true,
+	"artifacts" : 
+	[
+		{
+			"path" : "C:/Dev/WinEngine/third_party/install/lib/libDetour.a"
+		}
+	],
+	"backtrace" : 5,
+	"backtraceGraph" : 
+	{
+		"commands" : 
+		[
+			"add_library",
+			"include",
+			"find_package"
+		],
+		"files" : 
+		[
+			"third_party/install/lib/cmake/recastnavigation/recastnavigation-targets.cmake",
+			"third_party/install/lib/cmake/recastnavigation/recastnavigation-config.cmake",
+			"CMakeLists.txt"
+		],
+		"nodes" : 
+		[
+			{
+				"file" : 2
+			},
+			{
+				"command" : 2,
+				"file" : 2,
+				"line" : 75,
+				"parent" : 0
+			},
+			{
+				"file" : 1,
+				"parent" : 1
+			},
+			{
+				"command" : 1,
+				"file" : 1,
+				"line" : 27,
+				"parent" : 2
+			},
+			{
+				"file" : 0,
+				"parent" : 3
+			},
+			{
+				"command" : 0,
+				"file" : 0,
+				"line" : 67,
+				"parent" : 4
+			}
+		]
+	},
+	"codemodelVersion" : 
+	{
+		"major" : 2,
+		"minor" : 12
+	},
+	"id" : "RecastNavigation::Detour::@6890427a1f51a3e7e1df",
+	"imported" : true,
+	"interfaceIncludes" : 
+	[
+		{
+			"isSystem" : true,
+			"path" : "C:/Dev/WinEngine/third_party/install/include"
+		},
+		{
+			"isSystem" : true,
+			"path" : "C:/Dev/WinEngine/third_party/install/include/recastnavigation"
+		}
+	],
+	"local" : true,
+	"name" : "RecastNavigation::Detour",
+	"nameOnDisk" : "libDetour.a",
+	"paths" : 
+	{
+		"build" : ".",
+		"source" : "."
+	},
+	"sources" : [],
+	"type" : "STATIC_LIBRARY"
+}

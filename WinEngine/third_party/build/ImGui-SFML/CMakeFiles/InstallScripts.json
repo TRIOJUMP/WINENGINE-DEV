@@ -1,0 +1,7 @@
+{
+	"InstallScripts" : 
+	[
+		"C:/Dev/WinEngine/third_party/build/ImGui-SFML/cmake_install.cmake"
+	],
+	"Parallel" : false
+}
