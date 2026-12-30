@@ -1,0 +1,231 @@
+
+C:\Dev\WinEngine>cd C:\Dev\WinEngine
+
+C:\Dev\WinEngine>cmake --build build --target WinTools
+[0/2] Re-checking globbed directories...
+[2/5] Building CXX object WinTools/CMakeFiles/WinTools.dir/editors/TiledMapWorkspace.cpp.obj
+FAILED: [code=1] WinTools/CMakeFiles/WinTools.dir/editors/TiledMapWorkspace.cpp.obj
+C:\msys64\ucrt64\bin\g++.exe -DIMGUI_USER_CONFIG=\"imconfig-SFML.h\" -DSFML_STATIC -DTGUI_STATIC -DWINENGINE_WITH_ESPEAK -DWINENGINE_WITH_PIPER -IC:/Dev/WinEngine/include -IC:/Dev/WinEngine/include/win/Audio -IC:/Dev/WinEngine/third_party/simpleini -IC:/msys64/ucrt64/include/lua5.4 -IC:/Dev/WinEngine/third_party/install/include/Effekseer -IC:/Dev/WinEngine/third_party/install/include/EffekseerRendererGL -IC:/Dev/WinEngine/third_party/sources/EOS-SDK-61032899-Release-v1.20.1.2-SDKOnly/SDK/Include -IC:/Dev/WinEngine/third_party/sources/imgui-1.91.9b -IC:/Dev/WinEngine/third_party/sources/imgui-sfml-3.0 -IC:/Dev/WinEngine/third_party/sources/ggpo-7ddadef8546a7d99ff0b3530c6056bc8ee4b9c0a/src/include -IC:/Dev/WinEngine/third_party/sources/ggpo-7ddadef8546a7d99ff0b3530c6056bc8ee4b9c0a/src/lib/ggpo -isystem C:/Dev/WinEngine/third_party/install/include -isystem C:/Dev/WinEngine/third_party/install/include/recastnavigation -O3 -DNDEBUG -std=c++17 -MD -MT WinTools/CMakeFiles/WinTools.dir/editors/TiledMapWorkspace.cpp.obj -MF WinTools\CMakeFiles\WinTools.dir\editors\TiledMapWorkspace.cpp.obj.d -o WinTools/CMakeFiles/WinTools.dir/editors/TiledMapWorkspace.cpp.obj -c C:/Dev/WinEngine/WinTools/editors/TiledMapWorkspace.cpp
+C:/Dev/WinEngine/WinTools/editors/TiledMapWorkspace.cpp: In member function 'bool win::tools::RoomAssembly::saveLayout(const std::filesystem::__cxx11::path&, std::string*) const':
+C:/Dev/WinEngine/WinTools/editors/TiledMapWorkspace.cpp:565:33: error: request for member 'x' in 'r.win::Dungeon::PlacedRoom::scale', which is of non-class type 'const float'
+  565 |             {"scale_x", r.scale.x},
+      |                                 ^
+C:/Dev/WinEngine/WinTools/editors/TiledMapWorkspace.cpp:566:33: error: request for member 'y' in 'r.win::Dungeon::PlacedRoom::scale', which is of non-class type 'const float'
+  566 |             {"scale_y", r.scale.y}
+      |                                 ^
+C:/Dev/WinEngine/WinTools/editors/TiledMapWorkspace.cpp:560:24: error: no matching function for call to 'nlohmann::json_abi_v3_12_0::basic_json<>::push_back(<brace-enclosed initializer list>)'
+  560 |         rooms.push_back({
+      |         ~~~~~~~~~~~~~~~^~
+  561 |             {"template_index", r.templateIndex},
+      |             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  562 |             {"x", r.position.x},
+      |             ~~~~~~~~~~~~~~~~~~~~
+  563 |             {"y", r.position.y},
+      |             ~~~~~~~~~~~~~~~~~~~~
+  564 |             {"rotation", r.rotation},
+      |             ~~~~~~~~~~~~~~~~~~~~~~~~~
+  565 |             {"scale_x", r.scale.x},
+      |             ~~~~~~~~~~~~~~~~~~~~~~~
+  566 |             {"scale_y", r.scale.y}
+      |             ~~~~~~~~~~~~~~~~~~~~~~
+  567 |         });
+      |         ~~
+  ÔÇó there are 4 candidates
+In file included from C:/Dev/WinEngine/WinTools/editors/TiledMapWorkspace.cpp:3:
+    ÔÇó candidate 1: 'void nlohmann::json_abi_v3_12_0::basic_json<ObjectType, ArrayType, StringType, BooleanType, NumberIntegerType, NumberUnsignedType, NumberFloatType, AllocatorType, JSONSerializer, BinaryType, CustomBaseClass>::push_back(nlohmann::json_abi_v3_12_0::basic_json<ObjectType, ArrayType, StringType, BooleanType, NumberIntegerType, NumberUnsignedType, NumberFloatType, AllocatorType, JSONSerializer, BinaryType, CustomBaseClass>&&) [with ObjectType = std::map; ArrayType = std::vector; StringType = std::__cxx11::basic_string<char>; BooleanType = bool; NumberIntegerType = long long int; NumberUnsignedType = long long unsigned int; NumberFloatType = double; AllocatorType = std::allocator; JSONSerializer = nlohmann::json_abi_v3_12_0::adl_serializer; BinaryType = std::vector<unsigned char>; CustomBaseClass = void]'
+      C:/Dev/WinEngine/third_party/install/include/nlohmann/json.hpp:3115:10:
+       3115 |     void push_back(basic_json&& val)
+            |          ^~~~~~~~~
+      ÔÇó no known conversion for argument 1 from '<brace-enclosed initializer list>' to 'nlohmann::json_abi_v3_12_0::basic_json<>&&'
+        C:/Dev/WinEngine/third_party/install/include/nlohmann/json.hpp:3115:33:
+         3115 |     void push_back(basic_json&& val)
+              |                    ~~~~~~~~~~~~~^~~
+    ÔÇó candidate 2: 'void nlohmann::json_abi_v3_12_0::basic_json<ObjectType, ArrayType, StringType, BooleanType, NumberIntegerType, NumberUnsignedType, NumberFloatType, AllocatorType, JSONSerializer, BinaryType, CustomBaseClass>::push_back(const nlohmann::json_abi_v3_12_0::basic_json<ObjectType, ArrayType, StringType, BooleanType, NumberIntegerType, NumberUnsignedType, NumberFloatType, AllocatorType, JSONSerializer, BinaryType, CustomBaseClass>&) [with ObjectType = std::map; ArrayType = std::vector; StringType = std::__cxx11::basic_string<char>; BooleanType = bool; NumberIntegerType = long long int; NumberUnsignedType = long long unsigned int; NumberFloatType = double; AllocatorType = std::allocator; JSONSerializer = nlohmann::json_abi_v3_12_0::adl_serializer; BinaryType = std::vector<unsigned char>; CustomBaseClass = void]'
+      C:/Dev/WinEngine/third_party/install/include/nlohmann/json.hpp:3148:10:
+       3148 |     void push_back(const basic_json& val)
+            |          ^~~~~~~~~
+      ÔÇó no known conversion for argument 1 from '<brace-enclosed initializer list>' to 'const nlohmann::json_abi_v3_12_0::basic_json<>&'
+        C:/Dev/WinEngine/third_party/install/include/nlohmann/json.hpp:3148:38:
+         3148 |     void push_back(const basic_json& val)
+              |                    ~~~~~~~~~~~~~~~~~~^~~
+    ÔÇó candidate 3: 'void nlohmann::json_abi_v3_12_0::basic_json<ObjectType, ArrayType, StringType, BooleanType, NumberIntegerType, NumberUnsignedType, NumberFloatType, AllocatorType, JSONSerializer, BinaryType, CustomBaseClass>::push_back(const typename object_t::value_type&) [with ObjectType = std::map; ArrayType = std::vector; StringType = std::__cxx11::basic_string<char>; BooleanType = bool; NumberIntegerType = long long int; NumberUnsignedType = long long unsigned int; NumberFloatType = double; AllocatorType = std::allocator; JSONSerializer = nlohmann::json_abi_v3_12_0::adl_serializer; BinaryType = std::vector<unsigned char>; CustomBaseClass = void; typename object_t::value_type = std::pair<const std::__cxx11::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<> >; object_t = std::map<std::__cxx11::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<>, std::less<void>, std::allocator<std::pair<const std::__cxx11::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<> > > >]'
+      C:/Dev/WinEngine/third_party/install/include/nlohmann/json.hpp:3180:10:
+       3180 |     void push_back(const typename object_t::value_type& val)
+            |          ^~~~~~~~~
+      ÔÇó no known conversion for argument 1 from '<brace-enclosed initializer list>' to 'const std::map<std::__cxx11::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<>, std::less<void>, std::allocator<std::pair<const std::__cxx11::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<> > > >::value_type&' {aka 'const std::pair<const std::__cxx11::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<> >&'}
+        C:/Dev/WinEngine/third_party/install/include/nlohmann/json.hpp:3180:57:
+         3180 |     void push_back(const typename object_t::value_type& val)
+              |                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~
+    ÔÇó candidate 4: 'void nlohmann::json_abi_v3_12_0::basic_json<ObjectType, ArrayType, StringType, BooleanType, NumberIntegerType, NumberUnsignedType, NumberFloatType, AllocatorType, JSONSerializer, BinaryType, CustomBaseClass>::push_back(initializer_list_t) [with ObjectType = std::map; ArrayType = std::vector; StringType = std::__cxx11::basic_string<char>; BooleanType = bool; NumberIntegerType = long long int; NumberUnsignedType = long long unsigned int; NumberFloatType = double; AllocatorType = std::allocator; JSONSerializer = nlohmann::json_abi_v3_12_0::adl_serializer; BinaryType = std::vector<unsigned char>; CustomBaseClass = void; initializer_list_t = std::initializer_list<nlohmann::json_abi_v3_12_0::detail::json_ref<nlohmann::json_abi_v3_12_0::basic_json<> > >]'
+      C:/Dev/WinEngine/third_party/install/include/nlohmann/json.hpp:3211:10:
+       3211 |     void push_back(initializer_list_t init)
+            |          ^~~~~~~~~
+      ÔÇó no known conversion for argument 1 from '<brace-enclosed initializer list>' to 'nlohmann::json_abi_v3_12_0::basic_json<>::initializer_list_t' {aka 'std::initializer_list<nlohmann::json_abi_v3_12_0::detail::json_ref<nlohmann::json_abi_v3_12_0::basic_json<> > >'}
+        C:/Dev/WinEngine/third_party/install/include/nlohmann/json.hpp:3211:39:
+         3211 |     void push_back(initializer_list_t init)
+              |                    ~~~~~~~~~~~~~~~~~~~^~~~
+C:/Dev/WinEngine/WinTools/editors/TiledMapWorkspace.cpp: In member function 'bool win::tools::RoomAssembly::loadLayout(const std::filesystem::__cxx11::path&, std::string*)':
+C:/Dev/WinEngine/WinTools/editors/TiledMapWorkspace.cpp:633:63: error: request for member 'x' in 'tmpl.win::Dungeon::RoomTemplate::scale', which is of non-class type 'const float'
+  633 |                 placed.scale = {r.value("scale_x", tmpl.scale.x), r.value("scale_y", tmpl.scale.y)};
+      |                                                               ^
+C:/Dev/WinEngine/WinTools/editors/TiledMapWorkspace.cpp:633:97: error: request for member 'y' in 'tmpl.win::Dungeon::RoomTemplate::scale', which is of non-class type 'const float'
+  633 |                 placed.scale = {r.value("scale_x", tmpl.scale.x), r.value("scale_y", tmpl.scale.y)};
+      |                                                                                                 ^
+C:/Dev/WinEngine/WinTools/editors/TiledMapWorkspace.cpp:633:99: error: cannot convert '<brace-enclosed initializer list>' to 'float' in assignment
+  633 |                 placed.scale = {r.value("scale_x", tmpl.scale.x), r.value("scale_y", tmpl.scale.y)};
+      |                                                                                                   ^
+In file included from C:/msys64/ucrt64/include/c++/16.2.0/optional:53,
+                 from C:/Dev/WinEngine/third_party/install/include/SFML/Graphics/Rect.hpp:32,
+                 from C:/Dev/WinEngine/third_party/install/include/SFML/Graphics/Shape.hpp:35,
+                 from C:/Dev/WinEngine/third_party/install/include/SFML/Graphics/CircleShape.hpp:32,
+                 from C:/Dev/WinEngine/third_party/install/include/SFML/Graphics.hpp:32,
+                 from C:/Dev/WinEngine/include/win/Graphics/MapLoader.hpp:3,
+                 from C:/Dev/WinEngine/include/win/Gameplay/Dungeon.hpp:2,
+                 from C:/Dev/WinEngine/WinTools/editors/TiledMapWorkspace.hpp:3,
+                 from C:/Dev/WinEngine/WinTools/editors/TiledMapWorkspace.cpp:1:
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_construct.h: In instantiation of 'void std::_Construct(_Tp*, _Args&& ...) [with _Tp = unique_ptr<win::MapLoader>; _Args = {unique_ptr<win::MapLoader, default_delete<win::MapLoader> >&}]':
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_uninitialized.h:165:17:   required from '_ForwardIterator std::__do_uninit_copy(_InputIterator, _Sentinel, _ForwardIterator) [with _InputIterator = unique_ptr<win::MapLoader>*; _Sentinel = unique_ptr<win::MapLoader>*; _ForwardIterator = unique_ptr<win::MapLoader>*]'
+  165 |         std::_Construct(std::__addressof(*__result), *__first);
+      |         ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_uninitialized.h:287:30:   required from '_ForwardIterator std::uninitialized_copy(_InputIterator, _InputIterator, _ForwardIterator) [with _InputIterator = unique_ptr<win::MapLoader>*; _ForwardIterator = unique_ptr<win::MapLoader>*]'
+  287 |         return std::__do_uninit_copy(__first, __last, __result);
+      |                ~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_uninitialized.h:661:37:   required from '_ForwardIterator std::__uninitialized_copy_a(_InputIterator, _Sentinel, _ForwardIterator, allocator<_Tp>&) [with _InputIterator = unique_ptr<win::MapLoader>*; _Sentinel = unique_ptr<win::MapLoader>*; _ForwardIterator = unique_ptr<win::MapLoader>*; _Tp = unique_ptr<win::MapLoader>]'
+  661 |       return std::uninitialized_copy(__first, __last, __result);
+      |              ~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/vector.tcc:261:35:   required from 'std::vector<_Tp, _Alloc>& std::vector<_Tp, _Alloc>::operator=(const std::vector<_Tp, _Alloc>&) [with _Tp = std::unique_ptr<win::MapLoader>; _Alloc = std::allocator<std::unique_ptr<win::MapLoader> >]'
+  261 |               std::__uninitialized_copy_a(__x._M_impl._M_start + size(),
+      |               ~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  262 |                                           __x._M_impl._M_finish,
+      |                                           ~~~~~~~~~~~~~~~~~~~~~~
+  263 |                                           this->_M_impl._M_finish,
+      |                                           ~~~~~~~~~~~~~~~~~~~~~~~~
+  264 |                                           _M_get_Tp_allocator());
+      |                                           ~~~~~~~~~~~~~~~~~~~~~~
+C:/Dev/WinEngine/include/win/Gameplay/Dungeon.hpp:208:7:   required from here
+  208 | class RoomMaps {
+      |       ^~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_construct.h:133:7: error: use of deleted function 'std::unique_ptr<_Tp, _Dp>::unique_ptr(const std::unique_ptr<_Tp, _Dp>&) [with _Tp = win::MapLoader; _Dp = std::default_delete<win::MapLoader>]'
+  133 |       ::new(static_cast<void*>(__p)) _Tp(std::forward<_Args>(__args)...);
+      |       ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from C:/msys64/ucrt64/include/c++/16.2.0/memory:80,
+                 from C:/Dev/WinEngine/third_party/install/include/SFML/Window/GlResource.hpp:32,
+                 from C:/Dev/WinEngine/third_party/install/include/SFML/Graphics/Texture.hpp:35,
+                 from C:/Dev/WinEngine/third_party/install/include/SFML/Graphics/Font.hpp:34,
+                 from C:/Dev/WinEngine/third_party/install/include/SFML/Graphics.hpp:36:
+C:/msys64/ucrt64/include/c++/16.2.0/bits/unique_ptr.h:543:7: note: declared here
+  543 |       unique_ptr(const unique_ptr&) = delete;
+      |       ^~~~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_construct.h:133:7: note: use '-fdiagnostics-all-candidates' to display considered candidates
+  133 |       ::new(static_cast<void*>(__p)) _Tp(std::forward<_Args>(__args)...);
+      |       ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_construct.h: In instantiation of 'void std::_Construct(_Tp*, _Args&& ...) [with _Tp = unique_ptr<win::MapLoader>; _Args = {const unique_ptr<win::MapLoader, default_delete<win::MapLoader> >&}]':
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_uninitialized.h:165:17:   required from '_ForwardIterator std::__do_uninit_copy(_InputIterator, _Sentinel, _ForwardIterator) [with _InputIterator = __gnu_cxx::__normal_iterator<const unique_ptr<win::MapLoader>*, vector<unique_ptr<win::MapLoader> > >; _Sentinel = __gnu_cxx::__normal_iterator<const unique_ptr<win::MapLoader>*, vector<unique_ptr<win::MapLoader> > >; _ForwardIterator = unique_ptr<win::MapLoader>*]'
+  165 |         std::_Construct(std::__addressof(*__result), *__first);
+      |         ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_uninitialized.h:287:30:   required from '_ForwardIterator std::uninitialized_copy(_InputIterator, _InputIterator, _ForwardIterator) [with _InputIterator = __gnu_cxx::__normal_iterator<const unique_ptr<win::MapLoader>*, vector<unique_ptr<win::MapLoader> > >; _ForwardIterator = unique_ptr<win::MapLoader>*]'
+  287 |         return std::__do_uninit_copy(__first, __last, __result);
+      |                ~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_uninitialized.h:661:37:   required from '_ForwardIterator std::__uninitialized_copy_a(_InputIterator, _Sentinel, _ForwardIterator, allocator<_Tp>&) [with _InputIterator = __gnu_cxx::__normal_iterator<const unique_ptr<win::MapLoader>*, vector<unique_ptr<win::MapLoader> > >; _Sentinel = __gnu_cxx::__normal_iterator<const unique_ptr<win::MapLoader>*, vector<unique_ptr<win::MapLoader> > >; _ForwardIterator = unique_ptr<win::MapLoader>*; _Tp = unique_ptr<win::MapLoader>]'
+  661 |       return std::uninitialized_copy(__first, __last, __result);
+      |              ~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_vector.h:1902:6:   required from 'std::vector<_Tp, _Alloc>::pointer std::vector<_Tp, _Alloc>::_M_allocate_and_copy(size_type, _ForwardIterator, _ForwardIterator) [with _ForwardIterator = __gnu_cxx::__normal_iterator<const std::unique_ptr<win::MapLoader>*, std::vector<std::unique_ptr<win::MapLoader> > >; _Tp = std::unique_ptr<win::MapLoader>; _Alloc = std::allocator<std::unique_ptr<win::MapLoader> >; pointer = std::unique_ptr<win::MapLoader>*; size_type = long long unsigned int]'
+ 1901 |           std::__uninitialized_copy_a
+      |           ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 1902 |             (__first, __last, __guard._M_storage, _M_get_Tp_allocator());
+      |             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/vector.tcc:242:44:   required from 'std::vector<_Tp, _Alloc>& std::vector<_Tp, _Alloc>::operator=(const std::vector<_Tp, _Alloc>&) [with _Tp = std::unique_ptr<win::MapLoader>; _Alloc = std::allocator<std::unique_ptr<win::MapLoader> >]'
+  242 |               pointer __tmp = _M_allocate_and_copy(__xlen, __x.begin(),
+      |                               ~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~
+  243 |                                                    __x.end());
+      |                                                    ~~~~~~~~~~
+C:/Dev/WinEngine/include/win/Gameplay/Dungeon.hpp:208:7:   required from here
+  208 | class RoomMaps {
+      |       ^~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_construct.h:133:7: error: use of deleted function 'std::unique_ptr<_Tp, _Dp>::unique_ptr(const std::unique_ptr<_Tp, _Dp>&) [with _Tp = win::MapLoader; _Dp = std::default_delete<win::MapLoader>]'
+  133 |       ::new(static_cast<void*>(__p)) _Tp(std::forward<_Args>(__args)...);
+      |       ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/unique_ptr.h:543:7: note: declared here
+  543 |       unique_ptr(const unique_ptr&) = delete;
+      |       ^~~~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_construct.h:133:7: note: use '-fdiagnostics-all-candidates' to display considered candidates
+  133 |       ::new(static_cast<void*>(__p)) _Tp(std::forward<_Args>(__args)...);
+      |       ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from C:/msys64/ucrt64/include/c++/16.2.0/array:45,
+                 from C:/Dev/WinEngine/third_party/install/include/SFML/Graphics/Transform.hpp:36,
+                 from C:/Dev/WinEngine/third_party/install/include/SFML/Graphics/RenderStates.hpp:35,
+                 from C:/Dev/WinEngine/third_party/install/include/SFML/Graphics/Shape.hpp:36:
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_algobase.h: In instantiation of 'void std::__assign_one(_OutIter&, _InIter&) [with bool _IsMove = false; _OutIter = unique_ptr<win::MapLoader>*; _InIter = const unique_ptr<win::MapLoader>*]':
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_algobase.h:460:28:   required from '_OutIter std::__copy_move_a2(_InIter, _Sent, _OutIter) [with bool _IsMove = false; _InIter = const unique_ptr<win::MapLoader>*; _Sent = const unique_ptr<win::MapLoader>*; _OutIter = unique_ptr<win::MapLoader>*]'
+  460 |         std::__assign_one<_IsMove>(__result, __first);
+      |         ~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_algobase.h:490:42:   required from '_OI std::__copy_move_a1(_II, _II, _OI) [with bool _IsMove = false; _II = const unique_ptr<win::MapLoader>*; _OI = unique_ptr<win::MapLoader>*]'
+  490 |     { return std::__copy_move_a2<_IsMove>(__first, __last, __result); }
+      |              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_algobase.h:499:31:   required from '_OI std::__copy_move_a(_II, _II, _OI) [with bool _IsMove = false; _II = __gnu_cxx::__normal_iterator<const unique_ptr<win::MapLoader>*, vector<unique_ptr<win::MapLoader> > >; _OI = __gnu_cxx::__normal_iterator<unique_ptr<win::MapLoader>*, vector<unique_ptr<win::MapLoader> > >]'
+  499 |                 std::__copy_move_a1<_IsMove>(std::__niter_base(__first),
+      |                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  500 |                                              std::__niter_base(__last),
+      |                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~
+  501 |                                              std::__niter_base(__result)));
+      |                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_algobase.h:640:7:   required from '_OI std::copy(_II, _II, _OI) [with _II = __gnu_cxx::__normal_iterator<const unique_ptr<win::MapLoader>*, vector<unique_ptr<win::MapLoader> > >; _OI = __gnu_cxx::__normal_iterator<unique_ptr<win::MapLoader>*, vector<unique_ptr<win::MapLoader> > >]'
+  639 |       return std::__copy_move_a<__is_move_iterator<_II>::__value>
+      |              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  640 |              (std::__miter_base(__first), std::__miter_base(__last), __result);
+      |              ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/vector.tcc:254:31:   required from 'std::vector<_Tp, _Alloc>& std::vector<_Tp, _Alloc>::operator=(const std::vector<_Tp, _Alloc>&) [with _Tp = std::unique_ptr<win::MapLoader>; _Alloc = std::allocator<std::unique_ptr<win::MapLoader> >]'
+  254 |               std::_Destroy(std::copy(__x.begin(), __x.end(), begin()),
+      |                             ~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:/Dev/WinEngine/include/win/Gameplay/Dungeon.hpp:208:7:   required from here
+  208 | class RoomMaps {
+      |       ^~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_algobase.h:405:16: error: use of deleted function 'std::unique_ptr<_Tp, _Dp>& std::unique_ptr<_Tp, _Dp>::operator=(const std::unique_ptr<_Tp, _Dp>&) [with _Tp = win::MapLoader; _Dp = std::default_delete<win::MapLoader>]'
+  405 |         *__out = *__in;
+      |         ~~~~~~~^~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/unique_ptr.h:544:19: note: declared here
+  544 |       unique_ptr& operator=(const unique_ptr&) = delete;
+      |                   ^~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_algobase.h:405:16: note: use '-fdiagnostics-all-candidates' to display considered candidates
+  405 |         *__out = *__in;
+      |         ~~~~~~~^~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_algobase.h: In instantiation of 'void std::__assign_one(_OutIter&, _InIter&) [with bool _IsMove = false; _OutIter = unique_ptr<win::MapLoader>*; _InIter = unique_ptr<win::MapLoader>*]':
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_algobase.h:460:28:   required from '_OutIter std::__copy_move_a2(_InIter, _Sent, _OutIter) [with bool _IsMove = false; _InIter = unique_ptr<win::MapLoader>*; _Sent = unique_ptr<win::MapLoader>*; _OutIter = unique_ptr<win::MapLoader>*]'
+  460 |         std::__assign_one<_IsMove>(__result, __first);
+      |         ~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_algobase.h:490:42:   required from '_OI std::__copy_move_a1(_II, _II, _OI) [with bool _IsMove = false; _II = unique_ptr<win::MapLoader>*; _OI = unique_ptr<win::MapLoader>*]'
+  490 |     { return std::__copy_move_a2<_IsMove>(__first, __last, __result); }
+      |              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_algobase.h:499:31:   required from '_OI std::__copy_move_a(_II, _II, _OI) [with bool _IsMove = false; _II = unique_ptr<win::MapLoader>*; _OI = unique_ptr<win::MapLoader>*]'
+  499 |                 std::__copy_move_a1<_IsMove>(std::__niter_base(__first),
+      |                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  500 |                                              std::__niter_base(__last),
+      |                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~
+  501 |                                              std::__niter_base(__result)));
+      |                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_algobase.h:640:7:   required from '_OI std::copy(_II, _II, _OI) [with _II = unique_ptr<win::MapLoader>*; _OI = unique_ptr<win::MapLoader>*]'
+  639 |       return std::__copy_move_a<__is_move_iterator<_II>::__value>
+      |              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  640 |              (std::__miter_base(__first), std::__miter_base(__last), __result);
+      |              ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/vector.tcc:259:17:   required from 'std::vector<_Tp, _Alloc>& std::vector<_Tp, _Alloc>::operator=(const std::vector<_Tp, _Alloc>&) [with _Tp = std::unique_ptr<win::MapLoader>; _Alloc = std::allocator<std::unique_ptr<win::MapLoader> >]'
+  259 |               std::copy(__x._M_impl._M_start, __x._M_impl._M_start + size(),
+      |               ~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  260 |                         this->_M_impl._M_start);
+      |                         ~~~~~~~~~~~~~~~~~~~~~~~
+C:/Dev/WinEngine/include/win/Gameplay/Dungeon.hpp:208:7:   required from here
+  208 | class RoomMaps {
+      |       ^~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_algobase.h:405:16: error: use of deleted function 'std::unique_ptr<_Tp, _Dp>& std::unique_ptr<_Tp, _Dp>::operator=(const std::unique_ptr<_Tp, _Dp>&) [with _Tp = win::MapLoader; _Dp = std::default_delete<win::MapLoader>]'
+  405 |         *__out = *__in;
+      |         ~~~~~~~^~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/unique_ptr.h:544:19: note: declared here
+  544 |       unique_ptr& operator=(const unique_ptr&) = delete;
+      |                   ^~~~~~~~
+C:/msys64/ucrt64/include/c++/16.2.0/bits/stl_algobase.h:405:16: note: use '-fdiagnostics-all-candidates' to display considered candidates
+  405 |         *__out = *__in;
+      |         ~~~~~~~^~~~~~~
+[3/5] Building CXX object WinTools/CMakeFiles/WinTools.dir/editors/DataStudioWorkspace.cpp.obj
+ninja: build stopped: subcommand failed.
+
+C:\Dev\WinEngine>
