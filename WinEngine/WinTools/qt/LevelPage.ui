@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>LevelPage</class>
+ <widget class="QWidget" name="LevelPage">
+  <layout class="QVBoxLayout" name="levelLayout">
+   <item>
+    <layout class="QHBoxLayout" name="levelToolbar">
+     <item><widget class="QPushButton" name="openMapButton"><property name="text"><string>Ouvrir TMX…</string></property></widget></item>
+     <item><widget class="QPushButton" name="saveMapButton"><property name="text"><string>Enregistrer les entités runtime dans TMX</string></property></widget></item>
+     <item><widget class="QPushButton" name="addEntityButton"><property name="text"><string>Ajouter entité</string></property></widget></item>
+     <item><widget class="QPushButton" name="removeEntityButton"><property name="text"><string>Supprimer entité</string></property></widget></item>
+    </layout>
+   </item>
+   <item><widget class="QLabel" name="levelMapLabel"><property name="text"><string>Aucune carte chargée — édition des tuiles dans Tiled.</string></property></widget></item>
+   <item>
+    <widget class="QSplitter" name="levelSplitter">
+     <property name="orientation"><enum>Qt::Horizontal</enum></property>
+     <widget class="QWidget" name="levelViewportHost" native="true"/>
+     <widget class="QWidget" name="entityPanel">
+      <property name="maximumSize"><size><width>280</width><height>16777215</height></size></property>
+      <layout class="QVBoxLayout" name="entityPanelLayout">
+       <item><widget class="QLabel" name="entitiesTitle"><property name="text"><string>Entités runtime (non peintes dans la tilemap)</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+       <item><widget class="QListWidget" name="entityList"/></item>
+       <item>
+        <widget class="QGroupBox" name="entityPropertiesGroup">
+         <property name="title"><string>Propriétés runtime</string></property>
+         <layout class="QFormLayout" name="entityPropertiesLayout">
+          <item row="0" column="0"><widget class="QLabel" name="entityNameLabel"><property name="text"><string>Nom</string></property></widget></item>
+          <item row="0" column="1"><widget class="QLineEdit" name="entityNameEdit"/></item>
+          <item row="1" column="0"><widget class="QLabel" name="entityTypeLabel"><property name="text"><string>Type moteur</string></property></widget></item>
+          <item row="1" column="1"><widget class="QLineEdit" name="entityTypeEdit"/></item>
+         </layout>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </widget>
+   </item>
+   <item><widget class="QLabel" name="levelStatusLabel"><property name="text"><string>Chargez un fichier .tmx créé dans Tiled.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

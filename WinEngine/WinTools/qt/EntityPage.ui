@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>EntityPage</class>
+ <widget class="QWidget" name="EntityPage">
+  <layout class="QVBoxLayout" name="entityLayout">
+   <item>
+    <layout class="QHBoxLayout" name="entityToolbar">
+     <item><widget class="QPushButton" name="newEntityButton"><property name="text"><string>Nouvelle entité</string></property></widget></item>
+     <item><widget class="QPushButton" name="openEntityButton"><property name="text"><string>Ouvrir .wtentity.json…</string></property></widget></item>
+     <item><widget class="QPushButton" name="saveEntityButton"><property name="text"><string>Enregistrer</string></property></widget></item>
+     <item><widget class="QPushButton" name="saveAsEntityButton"><property name="text"><string>Enregistrer sous…</string></property></widget></item>
+    </layout>
+   </item>
+   <item><widget class="QLabel" name="entityFileLabel"><property name="text"><string>Nouvelle entité non enregistrée</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+   <item>
+    <widget class="QSplitter" name="entitySplitter">
+     <property name="orientation"><enum>Qt::Horizontal</enum></property>
+     <widget class="QWidget" name="entityViewportHost" native="true"/>
+     <widget class="QWidget" name="entityInspectorPanel">
+      <property name="minimumSize"><size><width>300</width><height>0</height></size></property>
+      <property name="maximumSize"><size><width>390</width><height>16777215</height></size></property>
+      <layout class="QVBoxLayout" name="entityInspectorLayout">
+       <item><widget class="QLabel" name="entityTitle"><property name="text"><string>Profil d’entité WinEngine</string></property><property name="styleSheet"><string notr="true">font-size: 18px; font-weight: 700;</string></property></widget></item>
+       <item>
+        <layout class="QFormLayout" name="entityProfileLayout">
+         <item row="0" column="0"><widget class="QLabel" name="entityProfileNameLabel"><property name="text"><string>Nom</string></property></widget></item>
+         <item row="0" column="1"><widget class="QLineEdit" name="entityProfileNameEdit"/></item>
+        </layout>
+       </item>
+       <item><widget class="QLabel" name="collidersTitle"><property name="text"><string>Colliders</string></property></widget></item>
+       <item><widget class="QListWidget" name="colliderList"/></item>
+       <item>
+        <layout class="QHBoxLayout" name="colliderButtonsLayout">
+         <item><widget class="QPushButton" name="addBoxColliderButton"><property name="text"><string>+ Box</string></property></widget></item>
+         <item><widget class="QPushButton" name="addCircleColliderButton"><property name="text"><string>+ Cercle</string></property></widget></item>
+         <item><widget class="QPushButton" name="addCapsuleColliderButton"><property name="text"><string>+ Capsule</string></property></widget></item>
+         <item><widget class="QPushButton" name="removeColliderButton"><property name="text"><string>Supprimer</string></property></widget></item>
+        </layout>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="colliderPropertiesGroup">
+         <property name="title"><string>Propriétés du collider</string></property>
+         <layout class="QFormLayout" name="colliderPropertiesLayout">
+          <item row="0" column="0"><widget class="QLabel" name="colliderShapeLabel"><property name="text"><string>Forme (moteur)</string></property></widget></item>
+          <item row="0" column="1"><widget class="QLabel" name="colliderShapeValue"><property name="text"><string>—</string></property></widget></item>
+          <item row="1" column="0"><widget class="QLabel" name="colliderNameLabel"><property name="text"><string>Nom</string></property></widget></item>
+          <item row="1" column="1"><widget class="QLineEdit" name="colliderNameEdit"/></item>
+          <item row="2" column="0"><widget class="QLabel" name="colliderSemanticLabel"><property name="text"><string>Sémantique</string></property></widget></item>
+          <item row="2" column="1"><widget class="QLineEdit" name="colliderSemanticEdit"/></item>
+          <item row="3" column="0"><widget class="QLabel" name="colliderOffsetXLabel"><property name="text"><string>Décalage X / Y</string></property></widget></item>
+          <item row="3" column="1"><layout class="QHBoxLayout" name="colliderOffsetLayout"><item><widget class="QDoubleSpinBox" name="colliderOffsetXSpinBox"><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property></widget></item><item><widget class="QDoubleSpinBox" name="colliderOffsetYSpinBox"><property name="minimum"><double>-100000.000000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property></widget></item></layout></item>
+          <item row="4" column="0"><widget class="QLabel" name="colliderRotationLabel"><property name="text"><string>Rotation (°)</string></property></widget></item>
+          <item row="4" column="1"><widget class="QDoubleSpinBox" name="colliderRotationSpinBox"><property name="minimum"><double>-360.000000000000000</double></property><property name="maximum"><double>360.000000000000000</double></property></widget></item>
+          <item row="5" column="0"><widget class="QLabel" name="colliderWidthLabel"><property name="text"><string>Largeur / hauteur</string></property></widget></item>
+          <item row="5" column="1"><layout class="QHBoxLayout" name="colliderSizeLayout"><item><widget class="QDoubleSpinBox" name="colliderWidthSpinBox"><property name="minimum"><double>0.100000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property></widget></item><item><widget class="QDoubleSpinBox" name="colliderHeightSpinBox"><property name="minimum"><double>0.100000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property></widget></item></layout></item>
+          <item row="6" column="0"><widget class="QLabel" name="colliderRadiusLabel"><property name="text"><string>Rayon</string></property></widget></item>
+          <item row="6" column="1"><widget class="QDoubleSpinBox" name="colliderRadiusSpinBox"><property name="minimum"><double>0.100000000000000</double></property><property name="maximum"><double>100000.000000000000000</double></property></widget></item>
+          <item row="7" column="0"><widget class="QLabel" name="colliderTriggerLabel"><property name="text"><string>Trigger</string></property></widget></item>
+          <item row="7" column="1"><widget class="QCheckBox" name="colliderTriggerCheckBox"><property name="text"><string>Sans collision solide</string></property></widget></item>
+          <item row="8" column="0"><widget class="QLabel" name="colliderVerticesLabel"><property name="text"><string>Sommets locaux X/Y</string></property></widget></item>
+          <item row="8" column="1"><widget class="QWidget" name="colliderVerticesHost" native="true"><layout class="QVBoxLayout" name="colliderVerticesLayout"><item><widget class="QTableWidget" name="colliderVerticesTable"/></item><item><layout class="QHBoxLayout" name="colliderVertexButtonsLayout"><item><widget class="QPushButton" name="addColliderVertexButton"><property name="text"><string>Ajouter sommet</string></property></widget></item><item><widget class="QPushButton" name="removeColliderVertexButton"><property name="text"><string>Retirer sommet</string></property></widget></item></layout></item></layout></widget></item>
+         </layout>
+        </widget>
+       </item>
+       <item><layout class="QHBoxLayout" name="advancedColliderButtonsLayout">
+        <item><widget class="QComboBox" name="advancedColliderShapeComboBox"><item><property name="text"><string>Polygone</string></property></item><item><property name="text"><string>Ligne</string></property></item><item><property name="text"><string>Point</string></property></item></widget></item>
+        <item><widget class="QPushButton" name="addAdvancedColliderButton"><property name="text"><string>Ajouter forme</string></property></widget></item>
+       </layout></item>
+       <item><widget class="QTabWidget" name="entityAdvancedTabs">
+        <widget class="QWidget" name="entityTemplateTab"><attribute name="title"><string>Archétype</string></attribute><layout class="QVBoxLayout" name="entityTemplateLayout"><item><widget class="QComboBox" name="entityArchetypeComboBox"><item><property name="text"><string>Prop / Décor</string></property></item><item><property name="text"><string>PNJ / Dialogue</string></property></item><item><property name="text"><string>Ennemi plateforme</string></property></item><item><property name="text"><string>Objet / Coffre</string></property></item><item><property name="text"><string>Plateforme</string></property></item><item><property name="text"><string>Déclencheur</string></property></item></widget></item><item><widget class="QPushButton" name="applyEntityArchetypeButton"><property name="text"><string>Appliquer au profil</string></property></widget></item></layout></widget>
+        <widget class="QWidget" name="entityLinksTab"><attribute name="title"><string>Liens</string></attribute><layout class="QFormLayout" name="entityLinksLayout"><item row="0" column="0"><widget class="QLabel" name="entityAnimationProjectLabel"><property name="text"><string>Projet animation</string></property></widget></item><item row="0" column="1"><widget class="QLineEdit" name="entityAnimationProjectEdit"/></item><item row="1" column="0"><widget class="QLabel" name="entityDefaultClipLabel"><property name="text"><string>Clip par défaut</string></property></widget></item><item row="1" column="1"><widget class="QLineEdit" name="entityDefaultClipEdit"/></item><item row="2" column="0"><widget class="QLabel" name="entityFightingCharacterLabel"><property name="text"><string>FightingCharacter</string></property></widget></item><item row="2" column="1"><widget class="QLineEdit" name="entityFightingCharacterEdit"/></item></layout></widget>
+        <widget class="QWidget" name="entityPropertiesTab"><attribute name="title"><string>Propriétés</string></attribute><layout class="QVBoxLayout" name="entityPropertiesLayout"><item><widget class="QTableWidget" name="entityCustomPropertiesTable"/></item><item><layout class="QHBoxLayout" name="entityPropertiesActionsLayout"><item><widget class="QPushButton" name="addEntityPropertyButton"><property name="text"><string>Ajouter</string></property></widget></item><item><widget class="QPushButton" name="removeEntityPropertyButton"><property name="text"><string>Supprimer</string></property></widget></item></layout></item></layout></widget>
+        <widget class="QWidget" name="entitySoundsTab"><attribute name="title"><string>Audio</string></attribute><layout class="QVBoxLayout" name="entitySoundsLayout"><item><widget class="QTableWidget" name="entitySoundsTable"/></item><item><layout class="QHBoxLayout" name="entitySoundsActionsLayout"><item><widget class="QPushButton" name="addEntitySoundButton"><property name="text"><string>Ajouter</string></property></widget></item><item><widget class="QPushButton" name="removeEntitySoundButton"><property name="text"><string>Supprimer</string></property></widget></item></layout></item></layout></widget>
+        <widget class="QWidget" name="entityEffectsTab"><attribute name="title"><string>VFX</string></attribute><layout class="QVBoxLayout" name="entityEffectsLayout"><item><widget class="QTableWidget" name="entityEffectsTable"/></item><item><layout class="QHBoxLayout" name="entityEffectsActionsLayout"><item><widget class="QPushButton" name="addEntityEffectButton"><property name="text"><string>Ajouter</string></property></widget></item><item><widget class="QPushButton" name="removeEntityEffectButton"><property name="text"><string>Supprimer</string></property></widget></item></layout></item></layout></widget>
+       </widget></item>
+       <item><widget class="QLabel" name="entityStatusLabel"><property name="text"><string>Ajoutez un collider pour commencer.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+      </layout>
+     </widget>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

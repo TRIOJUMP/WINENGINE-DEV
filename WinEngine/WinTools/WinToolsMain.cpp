@@ -4,20 +4,24 @@
 #include "FrameExporter.hpp"
 #include "editors/AnimEditor.hpp"
 #include "editors/AudioConnector.hpp"
+#include "editors/DataStudioWorkspace.hpp"
 #include "editors/EntityWorkspace.hpp"
 #include "editors/FightingCharacterWorkspace.hpp"
 #include "editors/ParticleConnector.hpp"
 #include "editors/WinToolsFileDialog.hpp"
+#include "editors/WinToolsHistory.hpp"
 #include "editors/TiledMapWorkspace.hpp"
 #include "editors/WinToolsNavigation.hpp"
 #include "editors/WinToolsViewportGrid.hpp"
 
+#include <SFML/Window/Keyboard.hpp>
 #include <imgui-SFML.h>
 #include <imgui.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cwchar>
 #include <cstdlib>
@@ -120,6 +124,12 @@ constexpr wchar_t AudioBankFileFilters[] =
     L"WinTools audio bank (*.audiobank.json;*.json)\0*.audiobank.json;*.json\0All files (*.*)\0*.*\0\0";
 constexpr wchar_t ParticleFileFilters[] =
     L"Particle config (*.json;*.ini)\0*.json;*.ini\0All files (*.*)\0*.*\0\0";
+constexpr wchar_t AudioExportFileFilters[] =
+    L"WAV audio (*.wav)\0*.wav\0OGG Vorbis (*.ogg)\0*.ogg\0FLAC audio (*.flac)\0*.flac\0All files (*.*)\0*.*\0\0";
+constexpr wchar_t LayoutFileFilters[] =
+    L"WinTools Tiled layout (*.wtlayout.json;*.json)\0*.wtlayout.json;*.json\0All files (*.*)\0*.*\0\0";
+constexpr wchar_t DataStudioFileFilters[] =
+    L"WinTools Data Studio (*.wtdata.json;*.json)\0*.wtdata.json;*.json\0All files (*.*)\0*.*\0\0";
 
 std::optional<std::filesystem::path> chooseFile(
     HWND owner,
@@ -3306,15 +3316,29 @@ public:
         m_audioConnector.bindAudioManager(&m_audioManager);
         m_entityWorkspace.bindConnectors(&m_audioConnector, &m_particleConnector);
         m_fighterWorkspace.bindConnectors(&m_audioConnector, &m_particleConnector, &m_audioManager);
+        m_dataStudio.bindConnectors(&m_audioConnector, &m_particleConnector);
+
+        m_dataStudio.setFilePicker(
+            [this](bool save, const char* kind,
+                   const std::filesystem::path& initialPath, std::string* error) {
+                (void)kind;
+                const auto reqKind = save
+                    ? win::tools::WinToolsFileDialogKind::SaveDataStudioFileAs
+                    : win::tools::WinToolsFileDialogKind::OpenDataStudioFile;
+                return invokeNativeDialog(m_window.getRenderWindow(), {reqKind, initialPath}, error);
+            });
 
         m_audioConnector.setFilePicker(
             [this](bool save, const char* kind,
                    const std::filesystem::path& initialPath, std::string* error) {
-                const bool isBank = std::string(kind) == "audiobank";
-                const auto reqKind = isBank
-                    ? (save ? win::tools::WinToolsFileDialogKind::SaveAudioBankAs
-                            : win::tools::WinToolsFileDialogKind::OpenAudioBank)
-                    : win::tools::WinToolsFileDialogKind::OpenAudioFile;
+                const std::string k = kind ? kind : "";
+                auto reqKind = win::tools::WinToolsFileDialogKind::OpenAudioFile;
+                if (k == "audiobank") {
+                    reqKind = save ? win::tools::WinToolsFileDialogKind::SaveAudioBankAs
+                                   : win::tools::WinToolsFileDialogKind::OpenAudioBank;
+                } else if (k == "audio_export") {
+                    reqKind = win::tools::WinToolsFileDialogKind::SaveAudioFileAs;
+                }
                 return invokeNativeDialog(m_window.getRenderWindow(), {reqKind, initialPath}, error);
             });
 
@@ -3427,6 +3451,9 @@ public:
         case win::tools::WinToolsDestination::Particles:
             m_particleConnector.update(dt);
             break;
+        case win::tools::WinToolsDestination::DataStudio:
+            m_dataStudio.update(dt);
+            break;
         default:
             break;
         }
@@ -3434,30 +3461,55 @@ public:
 
     void handleEvents(const sf::Event& event) override {
         if (const auto* key = event.getIf<sf::Event::KeyPressed>()) {
-            if (key->code == sf::Keyboard::Key::Escape &&
-                m_navigation.current() != win::tools::WinToolsDestination::Home) {
-                if (m_navigation.current() == win::tools::WinToolsDestination::FightingCharacter &&
-                    m_fighterWorkspace.isLiveTestActive()) {
-                    m_fighterWorkspace.exitLiveTest();
+            if (key->code == sf::Keyboard::Key::Escape) {
+                if (m_showHistoryPanel) {
+                    m_showHistoryPanel = false;
                     return;
                 }
-                m_mapPanActive = false;
-                m_navigation.showHome();
-                return;
+                if (m_navigation.current() != win::tools::WinToolsDestination::Home) {
+                    if (m_navigation.current() == win::tools::WinToolsDestination::FightingCharacter &&
+                        m_fighterWorkspace.isLiveTestActive()) {
+                        m_fighterWorkspace.exitLiveTest();
+                        return;
+                    }
+                    m_mapPanActive = false;
+                    m_navigation.showHome();
+                    return;
+                }
             }
-            if (!ImGui::GetIO().WantCaptureKeyboard && key->control &&
+            // Raccourcis globaux Annuler / Rétablir (fonctionnent dans tous les onglets hors saisie texte)
+            const sf::Keyboard::Key resolvedKey =
+                (key->code != sf::Keyboard::Key::Unknown)
+                    ? key->code
+                    : sf::Keyboard::localize(key->scancode);
+            if (!ImGui::GetIO().WantTextInput && key->control) {
+                if (resolvedKey == sf::Keyboard::Key::Z) {
+                    if (key->shift) redoActiveWorkspace();
+                    else undoActiveWorkspace();
+                    return;
+                }
+                if (resolvedKey == sf::Keyboard::Key::Y) {
+                    redoActiveWorkspace();
+                    return;
+                }
+                if (resolvedKey == sf::Keyboard::Key::H) {
+                    m_showHistoryPanel = !m_showHistoryPanel;
+                    return;
+                }
+            }
+            if (!ImGui::GetIO().WantTextInput && key->control &&
                 key->code == sf::Keyboard::Key::O &&
                 m_navigation.current() == win::tools::WinToolsDestination::Animation) {
                 openAnimationDialog(m_window.getRenderWindow());
                 return;
             }
-            if (!ImGui::GetIO().WantCaptureKeyboard && key->control &&
+            if (!ImGui::GetIO().WantTextInput && key->control &&
                 key->shift && key->code == sf::Keyboard::Key::S &&
                 m_navigation.current() == win::tools::WinToolsDestination::Animation) {
                 saveAnimationAsDialog(m_window.getRenderWindow());
                 return;
             }
-            if (!ImGui::GetIO().WantCaptureKeyboard && key->control &&
+            if (!ImGui::GetIO().WantTextInput && key->control &&
                 key->code == sf::Keyboard::Key::S &&
                 m_navigation.current() == win::tools::WinToolsDestination::Animation &&
                 m_editor.requiresSaveAs()) {
@@ -3498,6 +3550,7 @@ public:
         m_fighterWorkspace.setTopInset(topInset);
         m_audioConnector.setTopInset(topInset);
         m_particleConnector.setTopInset(topInset);
+        m_dataStudio.setTopInset(topInset);
 
         switch (m_navigation.current()) {
         case win::tools::WinToolsDestination::Home:
@@ -3525,6 +3578,13 @@ public:
         case win::tools::WinToolsDestination::EntityLevel:
             renderEntityLevel(window, topInset);
             break;
+        case win::tools::WinToolsDestination::DataStudio:
+            m_dataStudio.renderUi();
+            break;
+        }
+
+        if (m_showHistoryPanel) {
+            renderHistoryPanel(topInset);
         }
     }
 
@@ -3535,6 +3595,10 @@ private:
     win::tools::ParticleConnectorWorkspace m_particleConnector;
     win::tools::EntityWorkspace m_entityWorkspace;
     win::tools::FightingCharacterWorkspace m_fighterWorkspace;
+    win::tools::DataStudioWorkspace m_dataStudio;
+    win::tools::LabeledHistory<win::tools::RoomAssembly::Snapshot> m_assemblyHistory;
+    win::tools::RoomAssembly::Snapshot m_assemblyDragSnapshot;
+    bool m_showHistoryPanel = false;
 
     std::filesystem::path m_initialClip;
     std::filesystem::path m_basePreset;
@@ -3551,6 +3615,9 @@ private:
     std::size_t m_selectedMapObject = 0;
     bool m_showMapAxes = true;
     bool m_showMapMarkers = true;
+    bool m_showMapCollisions = false;
+    bool m_mapSnapEnabled = true;
+    float m_mapGridStep = 32.f;
     bool m_fitMapPending = false;
     bool m_spaceDown = false;
     bool m_mapPanActive = false;
@@ -3558,6 +3625,17 @@ private:
     bool m_assemblyMode = false;
     bool m_assemblyFitPending = false;
     bool m_selectAssemblyTab = false;
+    int m_selectedAssemblyRoom = -1;
+    bool m_draggingAssemblyRoom = false;
+    sf::Vector2f m_roomDragOffset{};
+    int m_draggingRuntimeEntity = -1;
+    sf::Vector2f m_entityDragOffset{};
+    // Aperçu procédural grille win::Dungeon::Generator
+    win::Dungeon::Params m_dungeonParams{};
+    win::Dungeon::Level m_dungeonLevel{};
+    bool m_dungeonGenerated = false;
+    std::vector<win::Dungeon::Placement> m_dungeonPlacements;
+    bool m_dungeonCaveMode = false;
     std::string m_dropStatus;
     float m_dropStatusTime = 0.f;
     win::tools::RoomAssembly m_assembly;
@@ -3677,6 +3755,26 @@ private:
         case win::tools::WinToolsFileDialogKind::SaveCutterJson:
             path = chooseFile(window.getNativeHandle(), true, L"Export SpriteSheetCutter JSON",
                               CutterFileFilters, L"json", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::SaveAudioFileAs:
+            path = chooseFile(window.getNativeHandle(), true, L"Exporter fichier audio",
+                              AudioExportFileFilters, L"wav", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::OpenLayoutFile:
+            path = chooseFile(window.getNativeHandle(), false, L"Ouvrir assemblage Tiled",
+                              LayoutFileFilters, L"wtlayout.json", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::SaveLayoutFileAs:
+            path = chooseFile(window.getNativeHandle(), true, L"Sauvegarder assemblage Tiled",
+                              LayoutFileFilters, L"wtlayout.json", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::OpenDataStudioFile:
+            path = chooseFile(window.getNativeHandle(), false, L"Ouvrir données Studio",
+                              DataStudioFileFilters, L"wtdata.json", dialogRequest.initialPath, localError);
+            break;
+        case win::tools::WinToolsFileDialogKind::SaveDataStudioFileAs:
+            path = chooseFile(window.getNativeHandle(), true, L"Sauvegarder données Studio",
+                              DataStudioFileFilters, L"wtdata.json", dialogRequest.initialPath, localError);
             break;
         }
         if (dialogError) *dialogError = std::move(localError);
@@ -3830,6 +3928,10 @@ private:
                 if (!m_particleConnector.loadConfigFile(file, &error)) { note(name + " : " + error); break; }
                 m_navigation.showParticles();
                 break;
+            case Kind::DataStudio:
+                if (!m_dataStudio.loadFile(file, &error)) { note(name + " : " + error); break; }
+                m_navigation.showDataStudio();
+                break;
             case Kind::Unknown: note(name + " : type de fichier non pris en charge."); break;
             }
         }
@@ -3854,6 +3956,13 @@ private:
                 for (const auto& map : maps) {
                     addAssemblyTemplate(map);
                     note(m_assemblyStatus);
+                }
+                if (maps.size() > 1 && !m_assembly.hasResult()) {
+                    std::string placeErr;
+                    if (m_assembly.placeAllTemplatesSideBySide(32.f, &placeErr) > 0) {
+                        m_assemblyFitPending = true;
+                        note("Salles placées côte à côte (déplaçables à la souris).");
+                    }
                 }
                 m_selectAssemblyTab = !m_assemblyMode;
                 m_navigation.showEntityLevel();
@@ -3942,6 +4051,18 @@ private:
             if (ImGui::MenuItem("Connecteur Particules / VFX", nullptr, dest == win::tools::WinToolsDestination::Particles)) {
                 m_navigation.showParticles();
             }
+            if (ImGui::MenuItem("Studio Données & Custom", nullptr, dest == win::tools::WinToolsDestination::DataStudio)) {
+                m_navigation.showDataStudio();
+            }
+            ImGui::EndMenu();
+        }
+
+        if (ImGui::BeginMenu("Édition")) {
+            if (ImGui::MenuItem("Annuler", "Ctrl+Z")) undoActiveWorkspace();
+            if (ImGui::MenuItem("Rétablir", "Ctrl+Y / Ctrl+Shift+Z")) redoActiveWorkspace();
+            ImGui::Separator();
+            ImGui::MenuItem("Panneau Historique", "Ctrl+H", &m_showHistoryPanel);
+            if (ImGui::MenuItem("Effacer l'historique actif")) clearActiveHistory();
             ImGui::EndMenu();
         }
 
@@ -3968,12 +4089,17 @@ private:
                 m_navigation.showFightingCharacter();
             }
             if (ImGui::MenuItem("Ouvrir FightingCharacter...")) openCharacterFromHome(window);
+            if (ImGui::MenuItem("Studio Données & Custom")) {
+                m_navigation.showDataStudio();
+            }
             ImGui::Separator();
             if (ImGui::MenuItem("Ouvrir carte Tiled (.tmx)...")) openTiledMapDialog(window);
             ImGui::EndMenu();
         }
 
         if (ImGui::BeginMenu("Affichage")) {
+            ImGui::MenuItem("Historique (Undo / Redo)", "Ctrl+H", &m_showHistoryPanel);
+            ImGui::Separator();
             if (ImGui::MenuItem("Reset vue animation", nullptr, false,
                                 dest == win::tools::WinToolsDestination::Animation && m_editor.hasClip())) {
                 m_editor.resetView();
@@ -3991,6 +4117,14 @@ private:
             ImGui::EndMenu();
         }
 
+        if (ImGui::SmallButton("Annuler")) undoActiveWorkspace();
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Annuler (Ctrl+Z)");
+        if (ImGui::SmallButton("Rétablir")) redoActiveWorkspace();
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Rétablir (Ctrl+Y / Ctrl+Shift+Z)");
+        if (ImGui::SmallButton(m_showHistoryPanel ? "Historique [ON]" : "Historique")) {
+            m_showHistoryPanel = !m_showHistoryPanel;
+        }
+
         const char* activeLabel = "Accueil";
         switch (dest) {
         case win::tools::WinToolsDestination::Animation: activeLabel = "Animation"; break;
@@ -4001,13 +4135,182 @@ private:
                 : "FightingCharacter";
             break;
         case win::tools::WinToolsDestination::EntityLevel: activeLabel = "Niveau Tiled (.tmx)"; break;
-        case win::tools::WinToolsDestination::AudioBank: activeLabel = "Connecteur Audio"; break;
-        case win::tools::WinToolsDestination::Particles: activeLabel = "Connecteur Particules / VFX"; break;
+        case win::tools::WinToolsDestination::AudioBank: activeLabel = "Studio Audio"; break;
+        case win::tools::WinToolsDestination::Particles: activeLabel = "Particules / VFX"; break;
+        case win::tools::WinToolsDestination::DataStudio: activeLabel = "Données & Custom"; break;
         default: break;
         }
         ImGui::Separator();
         ImGui::TextDisabled("WinTools  >  %s", activeLabel);
         ImGui::EndMainMenuBar();
+    }
+
+    win::tools::WorkspaceHistoryView activeHistoryView() const {
+        switch (m_navigation.current()) {
+        case win::tools::WinToolsDestination::Animation: return m_editor.historyView();
+        case win::tools::WinToolsDestination::Entity: return m_entityWorkspace.historyView();
+        case win::tools::WinToolsDestination::FightingCharacter: return m_fighterWorkspace.historyView();
+        case win::tools::WinToolsDestination::AudioBank: return m_audioConnector.historyView();
+        case win::tools::WinToolsDestination::Particles: return m_particleConnector.historyView();
+        case win::tools::WinToolsDestination::EntityLevel: return m_assemblyHistory.makeView("Assemblage Tiled");
+        case win::tools::WinToolsDestination::DataStudio: return m_dataStudio.historyView();
+        default: return {"Accueil", false, false, {}, {}};
+        }
+    }
+
+    void undoActiveWorkspace() {
+        switch (m_navigation.current()) {
+        case win::tools::WinToolsDestination::Animation: m_editor.undo(); break;
+        case win::tools::WinToolsDestination::Entity: m_entityWorkspace.undo(); break;
+        case win::tools::WinToolsDestination::FightingCharacter: m_fighterWorkspace.undo(); break;
+        case win::tools::WinToolsDestination::AudioBank: m_audioConnector.undo(); break;
+        case win::tools::WinToolsDestination::Particles: m_particleConnector.undo(); break;
+        case win::tools::WinToolsDestination::EntityLevel: {
+            win::tools::RoomAssembly::Snapshot restored;
+            if (m_assemblyHistory.undo(m_assembly.captureSnapshot(), restored)) {
+                m_assembly.applySnapshot(restored);
+                m_selectedAssemblyRoom = -1;
+                m_assemblyStatus = "Action assemblage annulée.";
+            }
+            break;
+        }
+        case win::tools::WinToolsDestination::DataStudio: m_dataStudio.undo(); break;
+        default: break;
+        }
+    }
+
+    void redoActiveWorkspace() {
+        switch (m_navigation.current()) {
+        case win::tools::WinToolsDestination::Animation: m_editor.redo(); break;
+        case win::tools::WinToolsDestination::Entity: m_entityWorkspace.redo(); break;
+        case win::tools::WinToolsDestination::FightingCharacter: m_fighterWorkspace.redo(); break;
+        case win::tools::WinToolsDestination::AudioBank: m_audioConnector.redo(); break;
+        case win::tools::WinToolsDestination::Particles: m_particleConnector.redo(); break;
+        case win::tools::WinToolsDestination::EntityLevel: {
+            win::tools::RoomAssembly::Snapshot restored;
+            if (m_assemblyHistory.redo(m_assembly.captureSnapshot(), restored)) {
+                m_assembly.applySnapshot(restored);
+                m_selectedAssemblyRoom = -1;
+                m_assemblyStatus = "Action assemblage rétablie.";
+            }
+            break;
+        }
+        case win::tools::WinToolsDestination::DataStudio: m_dataStudio.redo(); break;
+        default: break;
+        }
+    }
+
+    void clearActiveHistory() {
+        switch (m_navigation.current()) {
+        case win::tools::WinToolsDestination::Animation: m_editor.clearHistory(); break;
+        case win::tools::WinToolsDestination::Entity: m_entityWorkspace.clearHistory(); break;
+        case win::tools::WinToolsDestination::FightingCharacter: m_fighterWorkspace.clearHistory(); break;
+        case win::tools::WinToolsDestination::AudioBank: m_audioConnector.clearHistory(); break;
+        case win::tools::WinToolsDestination::Particles: m_particleConnector.clearHistory(); break;
+        case win::tools::WinToolsDestination::EntityLevel: m_assemblyHistory.clear(); break;
+        case win::tools::WinToolsDestination::DataStudio: m_dataStudio.clearHistory(); break;
+        default: break;
+        }
+    }
+
+    void jumpActiveUndo(std::size_t idx) {
+        switch (m_navigation.current()) {
+        case win::tools::WinToolsDestination::Animation: m_editor.jumpToUndo(idx); break;
+        case win::tools::WinToolsDestination::Entity: m_entityWorkspace.jumpToUndo(idx); break;
+        case win::tools::WinToolsDestination::FightingCharacter: m_fighterWorkspace.jumpToUndo(idx); break;
+        case win::tools::WinToolsDestination::AudioBank: m_audioConnector.jumpToUndo(idx); break;
+        case win::tools::WinToolsDestination::Particles: m_particleConnector.jumpToUndo(idx); break;
+        case win::tools::WinToolsDestination::EntityLevel: {
+            win::tools::RoomAssembly::Snapshot restored;
+            if (m_assemblyHistory.jumpToUndo(idx, m_assembly.captureSnapshot(), restored)) {
+                m_assembly.applySnapshot(restored);
+                m_selectedAssemblyRoom = -1;
+            }
+            break;
+        }
+        case win::tools::WinToolsDestination::DataStudio: m_dataStudio.jumpToUndo(idx); break;
+        default: break;
+        }
+    }
+
+    void jumpActiveRedo(std::size_t idx) {
+        switch (m_navigation.current()) {
+        case win::tools::WinToolsDestination::Animation: m_editor.jumpToRedo(idx); break;
+        case win::tools::WinToolsDestination::Entity: m_entityWorkspace.jumpToRedo(idx); break;
+        case win::tools::WinToolsDestination::FightingCharacter: m_fighterWorkspace.jumpToRedo(idx); break;
+        case win::tools::WinToolsDestination::AudioBank: m_audioConnector.jumpToRedo(idx); break;
+        case win::tools::WinToolsDestination::Particles: m_particleConnector.jumpToRedo(idx); break;
+        case win::tools::WinToolsDestination::EntityLevel: {
+            win::tools::RoomAssembly::Snapshot restored;
+            if (m_assemblyHistory.jumpToRedo(idx, m_assembly.captureSnapshot(), restored)) {
+                m_assembly.applySnapshot(restored);
+                m_selectedAssemblyRoom = -1;
+            }
+            break;
+        }
+        case win::tools::WinToolsDestination::DataStudio: m_dataStudio.jumpToRedo(idx); break;
+        default: break;
+        }
+    }
+
+    void renderHistoryPanel(float topInset) {
+        const ImVec2 ds = ImGui::GetIO().DisplaySize;
+        const float w = 290.f;
+        const float h = std::min(440.f, std::max(220.f, ds.y - topInset - 36.f));
+        ImGui::SetNextWindowPos(ImVec2(ds.x - w - 12.f, topInset + 10.f), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize(ImVec2(w, h), ImGuiCond_FirstUseEver);
+        if (!ImGui::Begin("Historique (Undo / Redo)", &m_showHistoryPanel, ImGuiWindowFlags_NoCollapse)) {
+            ImGui::End();
+            return;
+        }
+        const auto view = activeHistoryView();
+        ImGui::Text("Atelier : %s", view.workspaceName.c_str());
+        ImGui::BeginDisabled(!view.canUndo);
+        if (ImGui::Button("Annuler (Ctrl+Z)")) undoActiveWorkspace();
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::BeginDisabled(!view.canRedo);
+        if (ImGui::Button("Rétablir (Ctrl+Y)")) redoActiveWorkspace();
+        ImGui::EndDisabled();
+        if (ImGui::Button("Effacer l'historique", ImVec2(-1.f, 0.f))) {
+            clearActiveHistory();
+        }
+        ImGui::Separator();
+        ImGui::BeginChild("hist-scroll", ImVec2(0.f, 0.f), true);
+        if (view.undoEntries.empty() && view.redoEntries.empty()) {
+            ImGui::TextDisabled("Aucune action enregistrée dans cet atelier.");
+        } else {
+            if (!view.undoEntries.empty()) {
+                ImGui::TextDisabled("Actions annulables (%zu)", view.undoEntries.size());
+                for (std::size_t i = view.undoEntries.size(); i > 0; --i) {
+                    const std::size_t idx = i - 1;
+                    const auto& e = view.undoEntries[idx];
+                    ImGui::PushID(static_cast<int>(idx));
+                    const std::string lbl = "[" + e.time + "]  " + e.label;
+                    if (ImGui::Selectable(lbl.c_str(), false)) {
+                        jumpActiveUndo(idx);
+                    }
+                    ImGui::PopID();
+                }
+            }
+            ImGui::Separator();
+            ImGui::TextColored(ImVec4(0.38f, 0.85f, 1.f, 1.f), "> État actuel");
+            if (!view.redoEntries.empty()) {
+                ImGui::Separator();
+                ImGui::TextDisabled("Actions rétablissables (%zu)", view.redoEntries.size());
+                for (std::size_t i = 0; i < view.redoEntries.size(); ++i) {
+                    const auto& e = view.redoEntries[i];
+                    ImGui::PushID(10000 + static_cast<int>(i));
+                    const std::string lbl = "[" + e.time + "]  " + e.label;
+                    if (ImGui::Selectable(lbl.c_str(), false)) {
+                        jumpActiveRedo(i);
+                    }
+                    ImGui::PopID();
+                }
+            }
+        }
+        ImGui::EndChild();
+        ImGui::End();
     }
 
     bool isDestinationDirty(win::tools::WinToolsDestination dest) const noexcept {
@@ -4016,6 +4319,7 @@ private:
         case win::tools::WinToolsDestination::Entity: return m_entityWorkspace.isDirty();
         case win::tools::WinToolsDestination::FightingCharacter: return m_fighterWorkspace.isDirty();
         case win::tools::WinToolsDestination::AudioBank: return m_audioConnector.isDirty();
+        case win::tools::WinToolsDestination::DataStudio: return m_dataStudio.isDirty();
         default: return false;
         }
     }
@@ -4115,7 +4419,7 @@ private:
             return;
         }
 
-        ImGui::TextUnformatted("WINTOOLS  —  Hub d'intégration WinEngine");
+        ImGui::TextUnformatted("WINTOOLS  -  Hub d'intégration WinEngine");
         ImGui::TextDisabled("Que veux-tu faire ? Chaque atelier s'ouvre dans un onglet persistant en haut.");
         ImGui::Spacing();
         ImGui::Separator();
@@ -4192,12 +4496,17 @@ private:
         ImGui::Separator();
         ImGui::TextDisabled("Connecteurs moteur (alimentent Entité et FightingCharacter)");
         ImGui::Spacing();
-        if (ImGui::Button("Banque Audio  (WinEngine AudioManager)", ImVec2(halfW, 42.f))) {
+        const float thirdW = std::max(120.f, (ImGui::GetContentRegionAvail().x - gap * 2.f) / 3.f);
+        if (ImGui::Button("Studio Audio (Édition/Export)", ImVec2(thirdW, 42.f))) {
             m_navigation.showAudioBank();
         }
         ImGui::SameLine(0.f, gap);
-        if (ImGui::Button("Particules / VFX  (WinEngine ParticleSystem)", ImVec2(halfW, 42.f))) {
+        if (ImGui::Button("Particules / VFX", ImVec2(thirdW, 42.f))) {
             m_navigation.showParticles();
+        }
+        ImGui::SameLine(0.f, gap);
+        if (ImGui::Button("Studio Données & Custom", ImVec2(thirdW, 42.f))) {
+            m_navigation.showDataStudio();
         }
 
         if (!m_homeStatus.empty()) {
@@ -4231,8 +4540,11 @@ private:
             const sf::View previousView = window.getView();
             window.setView(mapView);
 
-            win::tools::drawAdaptiveViewportGrid(window, mapView, canvas, 32.f, m_showMapAxes);
+            win::tools::drawAdaptiveViewportGrid(window, mapView, canvas, m_mapGridStep, m_showMapAxes);
             m_tiledMapWorkspace.getMap().render(window);
+            if (m_showMapCollisions) {
+                m_tiledMapWorkspace.getMap().renderCollisions(window);
+            }
             renderMapObjectMarkers(window);
             window.setView(previousView);
             win::tools::drawViewportOriginLabels(window, mapView, canvas, m_showMapAxes);
@@ -4308,13 +4620,32 @@ private:
             }
             ImGui::Checkbox("Axes", &m_showMapAxes);
             ImGui::SameLine();
-            ImGui::Checkbox("Afficher marqueurs", &m_showMapMarkers);
-            ImGui::TextDisabled("Déplacer : glisser | Zoom : molette");
+            ImGui::Checkbox("Marqueurs", &m_showMapMarkers);
+            ImGui::SameLine();
+            ImGui::Checkbox("Collisions", &m_showMapCollisions);
+            win::tools::drawSnapGridControls(m_mapSnapEnabled, m_mapGridStep, "tiled_snap");
+            ImGui::TextDisabled("Glisser entité orange : déplacer | %s", win::tools::viewportNavigationHint());
             ImGui::TextWrapped("TMX: %s",
                                m_tiledMapWorkspace.getPath().filename().u8string().c_str());
-            ImGui::Text("Taille: %.0f x %.0f",
+            const auto tileSz = m_tiledMapWorkspace.getMap().getTileSize();
+            const auto tileCnt = m_tiledMapWorkspace.getMap().getTileCount();
+            ImGui::Text("Taille: %.0f x %.0f  (%ux%u tuiles, %ux%u px)",
                         m_tiledMapWorkspace.getMap().getMapSize().x,
-                        m_tiledMapWorkspace.getMap().getMapSize().y);
+                        m_tiledMapWorkspace.getMap().getMapSize().y,
+                        tileCnt.x, tileCnt.y, tileSz.x, tileSz.y);
+            ImGui::Text("Collisions MapLoader: %zu",
+                        m_tiledMapWorkspace.getMap().getCollisions().size());
+            if (ImGui::SmallButton("Générer collisions tuiles/objets")) {
+                m_tiledMapWorkspace.getMap().generateCollisions();
+                m_showMapCollisions = true;
+                m_levelStatus = "Collisions générées via MapLoader (" +
+                    std::to_string(m_tiledMapWorkspace.getMap().getCollisions().size()) + ").";
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Envoyer vers l'Assemblage")) {
+                addAssemblyTemplate(m_tiledMapWorkspace.getPath());
+                m_selectAssemblyTab = true;
+            }
 
             if (ImGui::CollapsingHeader("Calques Tiled (visibilité)")) {
                 const auto& names = m_tiledMapWorkspace.getMap().getLayerNames();
@@ -4338,6 +4669,17 @@ private:
                     if (ImGui::Selectable(label.c_str(), m_selectedMapObject == index)) {
                         m_selectedMapObject = index;
                         m_placementPosition = objects[index].position;
+                    }
+                }
+                if (m_selectedMapObject < objects.size()) {
+                    const auto& sel = objects[m_selectedMapObject];
+                    ImGui::Separator();
+                    ImGui::Text("Type : %s | Pos : %.0f, %.0f | Visible : %s",
+                                sel.type.empty() ? "-" : sel.type.c_str(),
+                                sel.position.x, sel.position.y,
+                                sel.visible ? "oui" : "non");
+                    for (const auto& [k, v] : sel.properties) {
+                        ImGui::BulletText("%s = %s", k.c_str(), v.c_str());
                     }
                 }
             }
@@ -4446,6 +4788,31 @@ private:
                 m_assemblyStatus = error;
             }
         }
+        ImGui::SameLine();
+        if (ImGui::Button("Sauver assemblage")) {
+            std::string err;
+            if (auto p = invokeNativeDialog(window,
+                    {win::tools::WinToolsFileDialogKind::SaveLayoutFileAs, "assemblage.wtlayout.json"}, &err)) {
+                m_assemblyStatus = m_assembly.saveLayout(*p, &err)
+                    ? "Assemblage sauvegardé : " + p->filename().u8string()
+                    : err;
+            }
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Charger...")) {
+            std::string err;
+            if (auto p = invokeNativeDialog(window,
+                    {win::tools::WinToolsFileDialogKind::OpenLayoutFile, ""}, &err)) {
+                if (m_assembly.loadLayout(*p, &err)) {
+                    m_assemblyHistory.clear();
+                    m_selectedAssemblyRoom = -1;
+                    m_assemblyFitPending = true;
+                    m_assemblyStatus = "Assemblage chargé : " + p->filename().u8string();
+                } else {
+                    m_assemblyStatus = err;
+                }
+            }
+        }
         ImGui::SetNextItemWidth(-150.f);
         ImGui::InputText("##chemin-tmx", m_assemblyPath.data(), m_assemblyPath.size());
         ImGui::SameLine();
@@ -4454,7 +4821,8 @@ private:
         }
 
         const auto& templates = m_assembly.templates();
-        ImGui::Text("Modèles (%zu)", templates.size());
+        ImGui::Separator();
+        ImGui::Text("Modèles disponibles (%zu) - cliquez '+ Placer' pour assembler à la main :", templates.size());
         for (std::size_t i = 0; i < templates.size(); ++i) {
             const auto& room = templates[i];
             std::string doors;
@@ -4463,55 +4831,201 @@ private:
                 doors += "NESW"[static_cast<int>(door.dir)];
             }
             ImGui::PushID(static_cast<int>(i));
-            ImGui::BulletText("%s  %.0fx%.0f  portes : %s", room.id.c_str(),
-                              room.size.x, room.size.y, doors.c_str());
+            if (ImGui::SmallButton("+ Placer")) {
+                m_assemblyHistory.push(m_assembly.captureSnapshot(), "Placer salle " + room.id);
+                const bool wasEmpty = !m_assembly.hasResult();
+                const sf::Vector2f spawn = wasEmpty
+                    ? sf::Vector2f{0.f, 0.f}
+                    : win::tools::snapVectorToGrid(
+                          m_assemblyViewport.getViewCenter() - room.size * 0.5f,
+                          m_mapSnapEnabled, m_mapGridStep);
+                std::string err;
+                const int idx = m_assembly.addManualRoom(i, spawn, &err);
+                if (idx >= 0) {
+                    m_selectedAssemblyRoom = idx;
+                    if (wasEmpty) m_assemblyFitPending = true;
+                    m_assemblyStatus = "Salle placée : " + room.id;
+                } else {
+                    m_assemblyStatus = err;
+                }
+            }
+            ImGui::SameLine();
+            ImGui::Text("%s  %.0fx%.0f [%s]", room.id.c_str(),
+                        room.size.x, room.size.y, doors.empty() ? "-" : doors.c_str());
             ImGui::SameLine();
             const bool removed = ImGui::SmallButton("Retirer");
             ImGui::PopID();
             if (removed) {
+                m_assemblyHistory.push(m_assembly.captureSnapshot(), "Retirer modèle");
                 m_assembly.removeTemplate(i);
                 break;
             }
         }
 
-        ImGui::Separator();
-        auto& settings = m_assembly.settings;
-        int seed = static_cast<int>(settings.seed);
-        if (ImGui::InputInt("Seed", &seed)) settings.seed = static_cast<unsigned>(std::max(0, seed));
-        if (ImGui::InputInt("Nombre de salles", &settings.roomCount)) {
-            settings.roomCount = std::clamp(settings.roomCount, 1, 200);
-        }
         if (!templates.empty()) {
-            settings.startTemplate = std::clamp(settings.startTemplate, 0,
-                                                static_cast<int>(templates.size()) - 1);
-            const auto& start = templates[static_cast<std::size_t>(settings.startTemplate)];
-            if (ImGui::BeginCombo("Salle de départ", start.id.c_str())) {
-                for (int i = 0; i < static_cast<int>(templates.size()); ++i) {
-                    ImGui::PushID(i);
-                    if (ImGui::Selectable(templates[static_cast<std::size_t>(i)].id.c_str(),
-                                          i == settings.startTemplate)) {
-                        settings.startTemplate = i;
-                    }
-                    ImGui::PopID();
+            if (ImGui::Button("Tout placer côte à côte", ImVec2(-1.f, 0.f))) {
+                m_assemblyHistory.push(m_assembly.captureSnapshot(), "Placer toutes les salles");
+                std::string err;
+                const int count = m_assembly.placeAllTemplatesSideBySide(32.f, &err);
+                if (count > 0) {
+                    m_assemblyFitPending = true;
+                    m_assemblyStatus = std::to_string(count) + " salle(s) placée(s) côte à côte.";
+                } else {
+                    m_assemblyStatus = err;
                 }
-                ImGui::EndCombo();
             }
         }
-        ImGui::Checkbox("Fermer les portes libres", &settings.closeOpenDoors);
-        ImGui::Checkbox("Autoriser la rotation", &settings.allowRotation);
-        ImGui::Checkbox("Vérifier la largeur des portes", &settings.checkDoorWidths);
-        ImGui::Checkbox("Varier les modèles", &settings.balanceTemplates);
-        if (ImGui::Button("Générer l'assemblage", ImVec2(-1.f, 0.f))) generateAssembly();
+
+        win::tools::drawSnapGridControls(m_mapSnapEnabled, m_mapGridStep, "asm_snap");
+        ImGui::Checkbox("Collisions RoomMaps", &m_showMapCollisions);
+
         if (m_assembly.hasResult()) {
+            ImGui::Separator();
             if (ImGui::Button("Centrer l'assemblage")) m_assemblyFitPending = true;
-            ImGui::TextDisabled("Vert : porte reliée. Rouge : porte fermée.");
-            const auto placed = m_assembly.usage();
-            for (std::size_t i = 0; i < placed.size() && i < templates.size(); ++i) {
-                ImGui::Text("%s : %d salle(s)", templates[i].id.c_str(), placed[i]);
+            ImGui::SameLine();
+            if (ImGui::Button("Recalculer portes")) {
+                m_assembly.recomputeLinks();
+                std::string err;
+                m_assembly.rebuildRooms(&err);
             }
-            for (const auto& line : m_assembly.unusedReasons()) ImGui::TextWrapped("%s", line.c_str());
+            ImGui::SameLine();
+            if (ImGui::Button("Vider scène")) {
+                m_assemblyHistory.push(m_assembly.captureSnapshot(), "Vider assemblage");
+                m_assembly.clearRooms();
+                m_selectedAssemblyRoom = -1;
+            }
+            if (m_selectedAssemblyRoom >= 0 &&
+                m_selectedAssemblyRoom < static_cast<int>(m_assembly.layout().rooms.size())) {
+                const auto rIdx = static_cast<std::size_t>(m_selectedAssemblyRoom);
+                auto& room = m_assembly.mutableLayout().rooms[rIdx];
+                ImGui::Text("Salle #%d sélectionnée (rot: %d°)", m_selectedAssemblyRoom + 1, room.rotation);
+                float pos[2] = {room.position.x, room.position.y};
+                if (ImGui::DragFloat2("Position salle", pos, m_mapSnapEnabled ? m_mapGridStep : 1.f)) {
+                    m_assembly.moveRoom(rIdx, win::tools::snapVectorToGrid(
+                        {pos[0], pos[1]}, m_mapSnapEnabled, m_mapGridStep));
+                }
+                if (ImGui::SmallButton("-90 deg")) {
+                    m_assemblyHistory.push(m_assembly.captureSnapshot(), "Rotation salle -90°");
+                    std::string err;
+                    m_assembly.rotateRoom(rIdx, -90, &err);
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("+90 deg")) {
+                    m_assemblyHistory.push(m_assembly.captureSnapshot(), "Rotation salle +90°");
+                    std::string err;
+                    m_assembly.rotateRoom(rIdx, 90, &err);
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Dupliquer")) {
+                    m_assemblyHistory.push(m_assembly.captureSnapshot(), "Dupliquer salle");
+                    std::string err;
+                    const int copyIdx = m_assembly.duplicateRoom(rIdx, &err);
+                    if (copyIdx >= 0) m_selectedAssemblyRoom = copyIdx;
+                }
+                if (ImGui::SmallButton("Arrière")) {
+                    m_assemblyHistory.push(m_assembly.captureSnapshot(), "Ordre Z arrière");
+                    m_selectedAssemblyRoom = m_assembly.moveRoomLayer(rIdx, -1);
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Avant")) {
+                    m_assemblyHistory.push(m_assembly.captureSnapshot(), "Ordre Z avant");
+                    m_selectedAssemblyRoom = m_assembly.moveRoomLayer(rIdx, 1);
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Aimanter porte")) {
+                    m_assemblyHistory.push(m_assembly.captureSnapshot(), "Aimanter porte");
+                    if (m_assembly.snapRoomToNearestDoor(rIdx, 96.f)) {
+                        std::string err;
+                        m_assembly.rebuildRooms(&err);
+                        m_assemblyStatus = "Salle aimantée porte contre porte.";
+                    } else {
+                        m_assemblyStatus = "Aucune porte compatible proche (96 px).";
+                    }
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Suppr")) {
+                    m_assemblyHistory.push(m_assembly.captureSnapshot(), "Supprimer salle");
+                    m_assembly.removeRoom(rIdx);
+                    m_selectedAssemblyRoom = -1;
+                }
+            }
+            ImGui::TextDisabled("Vert : porte reliée. Rouge : porte fermée.");
         }
-        ImGui::TextDisabled("Déplacer : glisser | Zoom : molette");
+
+        if (ImGui::CollapsingHeader("Générateur automatique (optionnel)")) {
+            auto& settings = m_assembly.settings;
+            int seed = static_cast<int>(settings.seed);
+            if (ImGui::InputInt("Seed", &seed)) settings.seed = static_cast<unsigned>(std::max(0, seed));
+            if (ImGui::InputInt("Nombre de salles", &settings.roomCount)) {
+                settings.roomCount = std::clamp(settings.roomCount, 1, 200);
+            }
+            if (!templates.empty()) {
+                settings.startTemplate = std::clamp(settings.startTemplate, 0,
+                                                    static_cast<int>(templates.size()) - 1);
+                const auto& start = templates[static_cast<std::size_t>(settings.startTemplate)];
+                if (ImGui::BeginCombo("Salle de départ", start.id.c_str())) {
+                    for (int i = 0; i < static_cast<int>(templates.size()); ++i) {
+                        ImGui::PushID(i);
+                        if (ImGui::Selectable(templates[static_cast<std::size_t>(i)].id.c_str(),
+                                              i == settings.startTemplate)) {
+                            settings.startTemplate = i;
+                        }
+                        ImGui::PopID();
+                    }
+                    ImGui::EndCombo();
+                }
+            }
+            ImGui::Checkbox("Fermer les portes libres", &settings.closeOpenDoors);
+            ImGui::Checkbox("Autoriser la rotation", &settings.allowRotation);
+            ImGui::Checkbox("Vérifier la largeur des portes", &settings.checkDoorWidths);
+            ImGui::Checkbox("Varier les modèles", &settings.balanceTemplates);
+            if (ImGui::Button("Générer l'assemblage", ImVec2(-1.f, 0.f))) {
+                m_assemblyHistory.push(m_assembly.captureSnapshot(), "Génération automatique");
+                m_selectedAssemblyRoom = -1;
+                generateAssembly();
+            }
+            if (m_assembly.hasResult()) {
+                const auto placed = m_assembly.usage();
+                for (std::size_t i = 0; i < placed.size() && i < templates.size(); ++i) {
+                    ImGui::Text("%s : %d salle(s)", templates[i].id.c_str(), placed[i]);
+                }
+                for (const auto& line : m_assembly.unusedReasons()) ImGui::TextWrapped("%s", line.c_str());
+            }
+        }
+        if (ImGui::CollapsingHeader("Donjon procédural (grille win::Dungeon)")) {
+            int seed = static_cast<int>(m_dungeonParams.seed);
+            if (ImGui::InputInt("Seed grille", &seed)) {
+                m_dungeonParams.seed = static_cast<unsigned>(std::max(0, seed));
+            }
+            ImGui::Checkbox("Mode grotte (automate cellulaire)", &m_dungeonCaveMode);
+            if (!m_dungeonCaveMode) {
+                ImGui::DragInt2("Taille (tuiles)", &m_dungeonParams.width, 1.f, 20, 140);
+                ImGui::DragInt2("Salles min/max", &m_dungeonParams.minRooms, 1.f, 2, 40);
+                ImGui::Checkbox("Boss à la sortie", &m_dungeonParams.bossAtExit);
+                ImGui::Checkbox("Porte verrouillée + clé", &m_dungeonParams.lockedExit);
+                ImGui::Checkbox("Boutique", &m_dungeonParams.shopRoom);
+                ImGui::Checkbox("Repos", &m_dungeonParams.restRoom);
+            }
+            if (ImGui::Button("Générer grille Dungeon", ImVec2(-1.f, 0.f))) {
+                m_dungeonLevel = m_dungeonCaveMode
+                    ? win::Dungeon::Generator::generateCave(
+                          m_dungeonParams.width, m_dungeonParams.height, m_dungeonParams.seed)
+                    : win::Dungeon::Generator::generate(m_dungeonParams);
+                win::Dungeon::PopulateParams pp;
+                pp.seed = m_dungeonParams.seed;
+                m_dungeonPlacements = win::Dungeon::Generator::populate(m_dungeonLevel, pp);
+                m_dungeonGenerated = true;
+            }
+            if (m_dungeonGenerated) {
+                ImGui::Text("%zu salle(s) | %zu placement(s) (ennemis/coffres/clé)",
+                            m_dungeonLevel.rooms().size(), m_dungeonPlacements.size());
+                ImGui::BeginChild("dungeon-ascii", ImVec2(0.f, 110.f), true,
+                                  ImGuiWindowFlags_HorizontalScrollbar);
+                ImGui::TextUnformatted(m_dungeonLevel.toAscii().c_str());
+                ImGui::EndChild();
+            }
+        }
+        ImGui::TextDisabled("Glisser une salle : déplacer | %s", win::tools::viewportNavigationHint());
         if (!m_assemblyStatus.empty()) {
             ImGui::Separator();
             ImGui::TextWrapped("%s", m_assemblyStatus.c_str());
@@ -4537,24 +5051,30 @@ private:
              canvas.size.y / static_cast<float>(windowSize.y)}));
         const sf::View previousView = window.getView();
         window.setView(view);
-        win::tools::drawAdaptiveViewportGrid(window, view, canvas, 32.f, m_showMapAxes);
+        win::tools::drawAdaptiveViewportGrid(window, view, canvas, m_mapGridStep, m_showMapAxes);
         if (result) {
             m_assembly.rooms().render(window);
+            if (m_showMapCollisions) {
+                m_assembly.rooms().renderCollisions(window);
+            }
             const float pixel = 1.f / m_assemblyViewport.getScale();
-            for (const auto& room : m_assembly.layout().rooms) {
+            for (std::size_t i = 0; i < m_assembly.layout().rooms.size(); ++i) {
+                const auto& room = m_assembly.layout().rooms[i];
+                const bool sel = static_cast<int>(i) == m_selectedAssemblyRoom;
                 sf::RectangleShape outline(room.size);
                 outline.setPosition(room.position);
-                outline.setFillColor(sf::Color::Transparent);
-                outline.setOutlineThickness(-1.5f * pixel);
-                outline.setOutlineColor(sf::Color(170, 190, 220, 200));
+                outline.setFillColor(sel ? sf::Color(80, 180, 255, 22) : sf::Color::Transparent);
+                outline.setOutlineThickness((sel ? -2.5f : -1.5f) * pixel);
+                outline.setOutlineColor(sel ? sf::Color(110, 210, 255, 255)
+                                            : sf::Color(170, 190, 220, 200));
                 window.draw(outline);
             }
             for (const auto& door : m_assembly.rooms().doors()) {
                 if (door.neighbor < 0 && !m_assembly.settings.closeOpenDoors) continue;
                 sf::RectangleShape marker(door.door.rect.size);
                 marker.setPosition(door.door.rect.position);
-                marker.setFillColor(door.neighbor >= 0 ? sf::Color(90, 225, 140, 110)
-                                                       : sf::Color(230, 90, 90, 150));
+                marker.setFillColor(door.neighbor >= 0 ? sf::Color(60, 220, 145, 110)
+                                                       : sf::Color(235, 80, 90, 150));
                 window.draw(marker);
             }
         }
@@ -4635,10 +5155,18 @@ private:
     }
 
     void handleEntityLevelEvent(const sf::Event& event) {
-        if (const auto* key = event.getIf<sf::Event::KeyPressed>();
-            key && key->code == sf::Keyboard::Key::Space) {
-            m_spaceDown = true;
-            return;
+        if (const auto* key = event.getIf<sf::Event::KeyPressed>()) {
+            if (!ImGui::GetIO().WantTextInput) {
+                if (key->code == sf::Keyboard::Key::Space) {
+                    m_spaceDown = true;
+                    return;
+                }
+                if (key->code == sf::Keyboard::Key::Home) {
+                    if (m_assemblyMode) m_assemblyFitPending = true;
+                    else m_fitMapPending = true;
+                    return;
+                }
+            }
         }
         if (const auto* key = event.getIf<sf::Event::KeyReleased>();
             key && key->code == sf::Keyboard::Key::Space) {
@@ -4649,16 +5177,26 @@ private:
             m_spaceDown = false;
             m_mapPanActive = false;
             m_mapClickPending = false;
+            m_draggingAssemblyRoom = false;
+            m_draggingRuntimeEntity = -1;
             return;
         }
         if (const auto* released = event.getIf<sf::Event::MouseButtonReleased>()) {
+            if (m_draggingAssemblyRoom) {
+                m_assemblyHistory.push(m_assemblyDragSnapshot, "Déplacement salle");
+                m_draggingAssemblyRoom = false;
+                m_assembly.recomputeLinks();
+                std::string err;
+                m_assembly.rebuildRooms(&err);
+            }
+            m_draggingRuntimeEntity = -1;
             if (released->button == sf::Mouse::Button::Middle ||
                 released->button == sf::Mouse::Button::Right ||
                 released->button == sf::Mouse::Button::Left) {
-                // Clic gauche sans glisser : choisit la position de placement.
                 if (m_mapClickPending && !m_assemblyMode && released->button == sf::Mouse::Button::Left) {
-                    m_placementPosition = m_mapViewport.screenToWorld(
+                    const sf::Vector2f w = m_mapViewport.screenToWorld(
                         {static_cast<float>(released->position.x), static_cast<float>(released->position.y)});
+                    m_placementPosition = win::tools::snapVectorToGrid(w, m_mapSnapEnabled, m_mapGridStep);
                 }
                 m_mapClickPending = false;
                 m_mapPanActive = false;
@@ -4679,14 +5217,54 @@ private:
             if (panButton) {
                 m_mapPanActive = true;
                 m_lastPanPoint = pressed->position;
-            } else if (pressed->button == sf::Mouse::Button::Left) {
-                // Clic ou glisser ? On décide au premier mouvement.
+                return;
+            }
+            if (pressed->button == sf::Mouse::Button::Left) {
+                const sf::Vector2f world = viewport.screenToWorld(screen);
+                if (m_assemblyMode) {
+                    const int hit = m_assembly.roomAt(world);
+                    if (hit >= 0) {
+                        m_assemblyDragSnapshot = m_assembly.captureSnapshot();
+                        m_selectedAssemblyRoom = hit;
+                        m_draggingAssemblyRoom = true;
+                        m_roomDragOffset = m_assembly.layout().rooms[static_cast<std::size_t>(hit)].position - world;
+                        return;
+                    }
+                    m_selectedAssemblyRoom = -1;
+                } else {
+                    const auto& staged = m_tiledMapWorkspace.getRuntimeEntities();
+                    const float pickR = 14.f / std::max(0.05f, viewport.getScale());
+                    for (std::size_t i = staged.size(); i > 0; --i) {
+                        const sf::Vector2f d = world - staged[i - 1].position;
+                        if (d.x * d.x + d.y * d.y <= pickR * pickR) {
+                            m_draggingRuntimeEntity = static_cast<int>(i - 1);
+                            m_entityDragOffset = staged[i - 1].position - world;
+                            return;
+                        }
+                    }
+                }
                 m_mapClickPending = true;
                 m_lastPanPoint = pressed->position;
             }
             return;
         }
         if (const auto* moved = event.getIf<sf::Event::MouseMoved>()) {
+            const sf::Vector2f screen(
+                static_cast<float>(moved->position.x),
+                static_cast<float>(moved->position.y));
+            if (m_draggingAssemblyRoom && m_selectedAssemblyRoom >= 0) {
+                const sf::Vector2f target = viewport.screenToWorld(screen) + m_roomDragOffset;
+                m_assembly.moveRoom(static_cast<std::size_t>(m_selectedAssemblyRoom),
+                                    win::tools::snapVectorToGrid(target, m_mapSnapEnabled, m_mapGridStep));
+                return;
+            }
+            if (m_draggingRuntimeEntity >= 0) {
+                const sf::Vector2f target = viewport.screenToWorld(screen) + m_entityDragOffset;
+                const sf::Vector2f snapped = win::tools::snapVectorToGrid(target, m_mapSnapEnabled, m_mapGridStep);
+                m_tiledMapWorkspace.setEntityPosition(static_cast<std::size_t>(m_draggingRuntimeEntity), snapped);
+                m_placementPosition = snapped;
+                return;
+            }
             if (m_mapClickPending) {
                 const sf::Vector2i delta = moved->position - m_lastPanPoint;
                 if (std::abs(delta.x) + std::abs(delta.y) > 4) {

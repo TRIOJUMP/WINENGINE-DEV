@@ -178,6 +178,90 @@ bool EntityProfile::validate(std::string* error) const {
     return true;
 }
 
+void EntityProfile::applyArchetype(int archetypeIdx) {
+    static constexpr const char* kKeys[] = {
+        "prop", "npc", "enemy_platformer", "pickup_chest", "platform", "trigger_zone"
+    };
+    const int idx = std::clamp(archetypeIdx, 0, 5);
+    properties["archetype"] = kKeys[idx];
+    if (idx == 0) {
+        properties["destructible"] = "false";
+        if (colliders.empty()) {
+            EntityCollider collider;
+            collider.name = "solid_body";
+            collider.shape = EntityColliderShape::Box;
+            collider.semantic = "platform_collision";
+            collider.width = 32.f;
+            collider.height = 32.f;
+            collider.offsetY = -16.f;
+            colliders.push_back(collider);
+        }
+    } else if (idx == 1) {
+        properties["dialogue_id"] = "intro_01";
+        properties["interactable"] = "true";
+        sounds.try_emplace("interact", "");
+        EntityCollider zone;
+        zone.name = "talk_zone";
+        zone.shape = EntityColliderShape::Circle;
+        zone.semantic = "interactive_zone";
+        zone.isTrigger = true;
+        zone.radius = 40.f;
+        zone.offsetY = -20.f;
+        colliders.push_back(zone);
+    } else if (idx == 2) {
+        properties["hp"] = "50";
+        properties["speed"] = "80";
+        properties["ai"] = "patrol";
+        sounds.try_emplace("hurt", "");
+        sounds.try_emplace("death", "");
+        effects.try_emplace("death_vfx", "");
+        EntityCollider body;
+        body.name = "body_capsule";
+        body.shape = EntityColliderShape::Capsule;
+        body.semantic = "hurtbox";
+        body.radius = 12.f;
+        body.height = 44.f;
+        body.offsetY = -22.f;
+        colliders.push_back(body);
+    } else if (idx == 3) {
+        properties["loot_table"] = "common";
+        properties["opened"] = "false";
+        sounds.try_emplace("open", "");
+        effects.try_emplace("sparkle", "");
+        EntityCollider trigger;
+        trigger.name = "pickup_zone";
+        trigger.shape = EntityColliderShape::Circle;
+        trigger.semantic = "interactive_zone";
+        trigger.isTrigger = true;
+        trigger.radius = 24.f;
+        trigger.offsetY = -12.f;
+        colliders.push_back(trigger);
+    } else if (idx == 4) {
+        properties["one_way"] = "true";
+        properties["move_speed"] = "0";
+        EntityCollider platform;
+        platform.name = "surface";
+        platform.shape = EntityColliderShape::Box;
+        platform.semantic = "platform_collision";
+        platform.width = 96.f;
+        platform.height = 16.f;
+        platform.offsetY = -8.f;
+        colliders.push_back(platform);
+    } else {
+        properties["event"] = "on_enter";
+        properties["once"] = "true";
+        EntityCollider trigger;
+        trigger.name = "trigger_area";
+        trigger.shape = EntityColliderShape::Box;
+        trigger.semantic = "interactive_zone";
+        trigger.isTrigger = true;
+        trigger.width = 64.f;
+        trigger.height = 64.f;
+        trigger.offsetY = -32.f;
+        colliders.push_back(trigger);
+    }
+}
+
 nlohmann::json EntityProfile::toJson() const {
     // Keeps format/version/keys compatible with win::tools::EntityDocument
     nlohmann::json j = {
@@ -438,6 +522,66 @@ sf::FloatRect EntityWorkspace::previewBounds(const sf::RenderWindow& window) con
          std::max(1.f, static_cast<float>(ws.y) - top)});
 }
 
+void EntityWorkspace::applySnapshot(const Snapshot& snap) {
+    m_profile = snap.profile;
+    m_selectedCollider = m_profile.colliders.empty()
+        ? -1
+        : std::clamp(snap.selectedCollider, -1, static_cast<int>(m_profile.colliders.size()) - 1);
+    m_dirty = true;
+    syncBuffers();
+    refreshAnimationPreview();
+}
+
+void EntityWorkspace::pushHistory(const char* label) {
+    m_history.push(captureSnapshot(), label ? label : "Modification entité");
+}
+
+void EntityWorkspace::undo() {
+    Snapshot restored;
+    if (m_history.undo(captureSnapshot(), restored)) {
+        applySnapshot(restored);
+        m_status = "Action entité annulée.";
+    }
+}
+
+void EntityWorkspace::redo() {
+    Snapshot restored;
+    if (m_history.redo(captureSnapshot(), restored)) {
+        applySnapshot(restored);
+        m_status = "Action entité rétablie.";
+    }
+}
+
+void EntityWorkspace::jumpToUndo(std::size_t idx) {
+    Snapshot restored;
+    if (m_history.jumpToUndo(idx, captureSnapshot(), restored)) {
+        applySnapshot(restored);
+        m_status = "Retour à l'étape entité sélectionnée.";
+    }
+}
+
+void EntityWorkspace::jumpToRedo(std::size_t idx) {
+    Snapshot restored;
+    if (m_history.jumpToRedo(idx, captureSnapshot(), restored)) {
+        applySnapshot(restored);
+        m_status = "Étape entité rétablie.";
+    }
+}
+
+void EntityWorkspace::applyArchetypeTemplate(int archetypeIdx) {
+    pushHistory("Appliquer archétype entité");
+    static constexpr const char* kKeys[] = {
+        "prop", "npc", "enemy_platformer", "pickup_chest", "platform", "trigger_zone"
+    };
+    const int idx = std::clamp(archetypeIdx, 0, 5);
+    m_profile.applyArchetype(idx);
+    m_selectedCollider = m_profile.colliders.empty()
+        ? -1
+        : static_cast<int>(m_profile.colliders.size()) - 1;
+    m_dirty = true;
+    m_status = std::string("Modèle appliqué : ") + kKeys[idx];
+}
+
 void EntityWorkspace::updatePreviewNavigation(const sf::FloatRect& canvas, const sf::Vector2u& ws) {
     ImGuiIO& io = ImGui::GetIO();
     const float sx = static_cast<float>(ws.x) / std::max(1.f, io.DisplaySize.x);
@@ -448,26 +592,85 @@ void EntityWorkspace::updatePreviewNavigation(const sf::FloatRect& canvas, const
                       mouse.y < canvas.position.y + canvas.size.y;
     const sf::Vector2f c{canvas.position.x + canvas.size.x * 0.5f,
                          canvas.position.y + canvas.size.y * 0.5f};
+    const float perPixel = 0.5f / std::max(0.05f, m_viewZoom);
+    const sf::Vector2f worldMouse{
+        m_viewCenter.x + (mouse.x - c.x) * perPixel,
+        m_viewCenter.y + (mouse.y - c.y) * perPixel
+    };
+
+    if (!io.WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Home)) {
+        resetView();
+    }
 
     if (over && !io.WantCaptureMouse && io.MouseWheel != 0.f) {
-        const float before = 0.5f / m_viewZoom;
+        const float before = 0.5f / std::max(0.05f, m_viewZoom);
         const sf::Vector2f anchor{m_viewCenter.x + (mouse.x - c.x) * before,
                                   m_viewCenter.y + (mouse.y - c.y) * before};
         m_viewZoom = std::clamp(m_viewZoom * std::pow(1.15f, io.MouseWheel), 0.1f, 16.f);
-        const float after = 0.5f / m_viewZoom;
+        const float after = 0.5f / std::max(0.05f, m_viewZoom);
         m_viewCenter = {anchor.x - (mouse.x - c.x) * after, anchor.y - (mouse.y - c.y) * after};
     }
 
+    // Drag d'un collider (clic gauche sur son centre/contour) avec snap grille
+    if (m_colliderDragging) {
+        if (!ImGui::IsMouseDown(ImGuiMouseButton_Left) ||
+            m_selectedCollider < 0 ||
+            m_selectedCollider >= static_cast<int>(m_profile.colliders.size())) {
+            if (m_colliderDragMoved) {
+                m_history.push(m_dragStartSnapshot, "Déplacement collider");
+            }
+            m_colliderDragging = false;
+            m_colliderDragMoved = false;
+        } else {
+            auto& col = m_profile.colliders[static_cast<std::size_t>(m_selectedCollider)];
+            const sf::Vector2f target = snapVectorToGrid(
+                worldMouse + m_colliderDragOffset, m_snapEnabled, m_gridStep);
+            if (std::abs(col.offsetX - target.x) > 0.001f ||
+                std::abs(col.offsetY - target.y) > 0.001f) {
+                col.offsetX = target.x;
+                col.offsetY = target.y;
+                m_colliderDragMoved = true;
+                m_dirty = true;
+            }
+            return;
+        }
+    }
+
     const bool panHeld = ImGui::IsMouseDown(ImGuiMouseButton_Middle) ||
+        ImGui::IsMouseDown(ImGuiMouseButton_Right) ||
         (!io.WantTextInput && ImGui::IsKeyDown(ImGuiKey_Space) &&
          ImGui::IsMouseDown(ImGuiMouseButton_Left));
+
+    if (!panHeld && over && !io.WantCaptureMouse &&
+        ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+        const float pickR = 14.f * perPixel;
+        for (std::size_t i = m_profile.colliders.size(); i > 0; --i) {
+            const auto& col = m_profile.colliders[i - 1];
+            const float dx = worldMouse.x - col.offsetX;
+            const float dy = worldMouse.y - col.offsetY;
+            bool hit = (dx * dx + dy * dy <= pickR * pickR);
+            if (!hit && col.shape == EntityColliderShape::Box) {
+                hit = std::abs(dx) <= col.width * 0.5f && std::abs(dy) <= col.height * 0.5f;
+            } else if (!hit && col.shape == EntityColliderShape::Circle) {
+                hit = (dx * dx + dy * dy <= col.radius * col.radius);
+            }
+            if (hit) {
+                m_selectedCollider = static_cast<int>(i - 1);
+                m_dragStartSnapshot = captureSnapshot();
+                m_colliderDragMoved = false;
+                m_colliderDragging = true;
+                m_colliderDragOffset = {col.offsetX - worldMouse.x, col.offsetY - worldMouse.y};
+                return;
+            }
+        }
+    }
+
     if (!panHeld) {
         m_viewDragging = false;
     } else if (!m_viewDragging && over && !io.WantCaptureMouse) {
         m_viewDragging = true;
     }
     if (m_viewDragging) {
-        const float perPixel = 0.5f / m_viewZoom;
         m_viewCenter.x -= io.MouseDelta.x * sx * perPixel;
         m_viewCenter.y -= io.MouseDelta.y * sy * perPixel;
     }
@@ -485,27 +688,41 @@ sf::Color colliderColor(const std::string& semantic) {
 } // namespace
 
 void EntityWorkspace::renderColliders(sf::RenderWindow& window) const {
+    const float invZ = 0.5f / std::max(0.05f, m_viewZoom);
     for (std::size_t i = 0; i < m_profile.colliders.size(); ++i) {
         const auto& collider = m_profile.colliders[i];
         const auto pts = collider.outline();
         if (pts.size() < 2) continue;
+        const bool sel = static_cast<int>(i) == m_selectedCollider;
         sf::Color color = colliderColor(collider.semantic);
-        if (static_cast<int>(i) == m_selectedCollider) color = sf::Color::White;
         const bool closed = collider.shape != EntityColliderShape::Line;
         const bool fillable = collider.shape == EntityColliderShape::Box ||
                               collider.shape == EntityColliderShape::Circle ||
                               collider.shape == EntityColliderShape::Capsule ||
+                              collider.shape == EntityColliderShape::Polygon ||
                               collider.shape == EntityColliderShape::Point;
         if (fillable) {
             sf::ConvexShape fill(pts.size());
             for (std::size_t k = 0; k < pts.size(); ++k) fill.setPoint(k, {pts[k][0], pts[k][1]});
-            fill.setFillColor(sf::Color(color.r, color.g, color.b, collider.isTrigger ? 25 : 55));
+            fill.setFillColor(sf::Color(color.r, color.g, color.b,
+                                        sel ? (collider.isTrigger ? 38 : 68) : (collider.isTrigger ? 18 : 38)));
             window.draw(fill);
         }
         sf::VertexArray lines(sf::PrimitiveType::LineStrip);
-        for (const auto& p : pts) lines.append(sf::Vertex{{p[0], p[1]}, color});
-        if (closed) lines.append(sf::Vertex{{pts.front()[0], pts.front()[1]}, color});
+        const sf::Color lineCol = sel ? sf::Color(245, 248, 255) : color;
+        for (const auto& p : pts) lines.append(sf::Vertex{{p[0], p[1]}, lineCol});
+        if (closed) lines.append(sf::Vertex{{pts.front()[0], pts.front()[1]}, lineCol});
         window.draw(lines);
+
+        // Poignée centrale discrète pour déplacer le collider
+        const float r = (sel ? 4.5f : 3.f) * invZ;
+        sf::CircleShape dot(r);
+        dot.setOrigin({r, r});
+        dot.setPosition({collider.offsetX, collider.offsetY});
+        dot.setFillColor(sel ? sf::Color(255, 255, 255, 240) : sf::Color(color.r, color.g, color.b, 200));
+        dot.setOutlineColor(color);
+        dot.setOutlineThickness(1.f * invZ);
+        window.draw(dot);
     }
 }
 
@@ -526,7 +743,7 @@ void EntityWorkspace::renderPreview(sf::RenderWindow& window) {
     window.setView(view);
 
     if (m_showGrid) {
-        drawAdaptiveViewportGrid(window, view, canvas, 16.f, true);
+        drawAdaptiveViewportGrid(window, view, canvas, m_gridStep, true);
     } else {
         const sf::Vector2f vs = view.getSize();
         sf::RectangleShape bg(vs);
@@ -573,6 +790,7 @@ void EntityWorkspace::renderCollidersUi() {
                                       "interactive_zone", "custom"};
     if (!ImGui::CollapsingHeader("Colliders custom")) return;
     if (ImGui::Button("+ Collider")) {
+        pushHistory("Ajout collider");
         EntityCollider c;
         c.name = "collider_" + std::to_string(m_profile.colliders.size() + 1);
         m_profile.colliders.push_back(c);
@@ -649,6 +867,7 @@ void EntityWorkspace::renderCollidersUi() {
         ImGui::PopID();
     }
     if (removeIndex >= 0) {
+        pushHistory("Suppression collider");
         m_profile.colliders.erase(m_profile.colliders.begin() + removeIndex);
         m_selectedCollider = -1;
         m_dirty = true;
@@ -663,13 +882,12 @@ void EntityWorkspace::renderUi() {
     // Left panel: identity & asset links
     ImGui::SetNextWindowPos(ImVec2(0.f, topInset), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(340.f, panelH), ImGuiCond_Always);
-    if (ImGui::Begin("Entité  |  Identité & Liens", nullptr,
+    if (ImGui::Begin("Entité  |  Objets du Monde & RPG", nullptr,
                      ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
                      ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings)) {
-        ImGui::TextWrapped("Pour les objets qui ne combattent pas (PNJ, coffre, piège, décor). "
-                           "Le fichier rassemble animation, sons, effets, propriétés et colliders ; "
-                           "Tiled le référence. Le moteur ne le charge pas tout seul : votre jeu doit le lire. "
-                           "Pour un combattant, utilisez FightingCharacter.");
+        ImGui::TextWrapped("Objets hors combat de jeu de baston : PNJ, coffres, décors, "
+                           "plateformes, ennemis plateforme/RPG et zones déclenchables (.wtentity.json).");
+        ImGui::TextDisabled("Astuce : pour les moves, frame data et combos -> FightingCharacter.");
         ImGui::Separator();
         if (ImGui::Button("Nouvelle")) newEntity();
         ImGui::SameLine();
@@ -699,6 +917,17 @@ void EntityWorkspace::renderUi() {
             m_profile.name = m_nameBuf.data();
             m_dirty = true;
         }
+        static const char* kArchetypes[] = {
+            "Décor / Prop", "PNJ / Dialogue", "Ennemi (plateforme/RPG)",
+            "Coffre / Collectable", "Plateforme / Mécanisme", "Déclencheur / Zone"
+        };
+        ImGui::SetNextItemWidth(190.f);
+        ImGui::Combo("##arch", &m_archetypeIdx, kArchetypes, 6);
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Appliquer modèle")) {
+            applyArchetypeTemplate(m_archetypeIdx);
+        }
+
         ImGui::Separator();
         ImGui::TextUnformatted("Animation liée");
         if (ImGui::InputText("Fichier", m_animProjBuf.data(), m_animProjBuf.size())) {
@@ -729,32 +958,36 @@ void EntityWorkspace::renderUi() {
         }
 
         ImGui::Separator();
-        ImGui::TextUnformatted("Profil FightingCharacter (optionnel)");
-        if (ImGui::InputText("Combattant", m_fighterBuf.data(), m_fighterBuf.size())) {
-            m_profile.fightingCharacter = m_fighterBuf.data();
-            m_dirty = true;
-        }
-        if (ImGui::Button("Lier combattant...") && m_filePicker) {
-            std::string err;
-            if (auto p = m_filePicker(false, "character", m_path.parent_path(), &err)) {
-                m_profile.fightingCharacter = makeRelativeIfPossible(*p, m_path);
-                syncBuffers();
+        renderCollidersUi();
+        ImGui::Separator();
+        if (ImGui::CollapsingHeader("Pont optionnel vers FightingCharacter")) {
+            ImGui::TextDisabled("Uniquement si cette entité embarque un combattant.");
+            if (ImGui::InputText("Combattant", m_fighterBuf.data(), m_fighterBuf.size())) {
+                m_profile.fightingCharacter = m_fighterBuf.data();
                 m_dirty = true;
             }
-        }
-        if (!m_profile.fightingCharacter.empty() && m_onOpenCharacter) {
-            ImGui::SameLine();
-            if (ImGui::Button("Ouvrir dans Studio")) {
-                m_onOpenCharacter(resolveRelative(m_profile.fightingCharacter, m_path));
+            if (ImGui::Button("Lier combattant...") && m_filePicker) {
+                std::string err;
+                if (auto p = m_filePicker(false, "character", m_path.parent_path(), &err)) {
+                    m_profile.fightingCharacter = makeRelativeIfPossible(*p, m_path);
+                    syncBuffers();
+                    m_dirty = true;
+                }
+            }
+            if (!m_profile.fightingCharacter.empty() && m_onOpenCharacter) {
+                ImGui::SameLine();
+                if (ImGui::Button("Ouvrir dans Studio")) {
+                    m_onOpenCharacter(resolveRelative(m_profile.fightingCharacter, m_path));
+                }
             }
         }
 
         ImGui::Separator();
-        renderCollidersUi();
-        ImGui::Separator();
-        ImGui::Checkbox("Afficher grille & axes (0,0)", &m_showGrid);
-        if (ImGui::Button("Centrer la vue")) resetView();
-        ImGui::TextDisabled("Pan: clic molette ou Espace+glisser | Zoom: molette");
+        ImGui::Checkbox("Grille & axes (0,0)", &m_showGrid);
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Centrer (Home)")) resetView();
+        drawSnapGridControls(m_snapEnabled, m_gridStep, "ent_snap");
+        ImGui::TextDisabled("Glisser un collider : déplacer | %s", viewportNavigationHint());
         if (!m_status.empty()) {
             ImGui::Separator();
             ImGui::TextWrapped("%s", m_status.c_str());

@@ -123,6 +123,9 @@ public:
                             const sf::Vector2f& localPosition,
                             std::string* error = nullptr);
     bool removeEntity(std::size_t index);
+    bool setEntityPosition(std::size_t index, const sf::Vector2f& localPosition);
+    bool setEntityName(std::size_t index, const std::string& name);
+    bool setEntityType(std::size_t index, const std::string& entityType);
     bool save(std::string* error = nullptr) const;
 
     bool isLoaded() const { return !m_path.empty() && m_map.isLoaded(); }
@@ -163,8 +166,35 @@ public:
     void clearTemplates();
     bool generate(std::string* error = nullptr);
 
+    // Édition manuelle des salles (placer, déplacer, tourner, supprimer, recalculer portes).
+    int addManualRoom(std::size_t templateIndex, sf::Vector2f position, std::string* error = nullptr);
+    int duplicateRoom(std::size_t roomIndex, std::string* error = nullptr);
+    int moveRoomLayer(std::size_t roomIndex, int delta);
+    int placeAllTemplatesSideBySide(float gap = 32.f, std::string* error = nullptr);
+    void removeRoom(std::size_t roomIndex);
+    void clearRooms();
+    void moveRoom(std::size_t roomIndex, sf::Vector2f newPosition);
+    bool rotateRoom(std::size_t roomIndex, int deltaDegrees, std::string* error = nullptr);
+    void recomputeLinks(float tolerance = 4.f);
+    bool rebuildRooms(std::string* error = nullptr);
+    int roomAt(sf::Vector2f worldPos) const noexcept;
+    bool snapRoomToNearestDoor(std::size_t roomIndex, float maxDistance = 48.f);
+
+    // Sauvegarde / chargement d'un assemblage manuel (.wtlayout.json).
+    bool saveLayout(const std::filesystem::path& path, std::string* error = nullptr) const;
+    bool loadLayout(const std::filesystem::path& path, std::string* error = nullptr);
+
+    // Instantané pour Undo / Redo.
+    struct Snapshot {
+        std::vector<Dungeon::PlacedRoom> rooms;
+        Settings settings;
+    };
+    Snapshot captureSnapshot() const { return {m_layout.rooms, settings}; }
+    void applySnapshot(const Snapshot& snap);
+
     const std::vector<Dungeon::RoomTemplate>& templates() const noexcept { return m_templates; }
     const Dungeon::Layout& layout() const noexcept { return m_layout; }
+    Dungeon::Layout& mutableLayout() noexcept { return m_layout; }
     Dungeon::RoomMaps& rooms() noexcept { return m_rooms; }
     bool hasResult() const noexcept { return m_rooms.size() > 0; }
     // Nombre de salles placées par modèle, dans l'ordre de templates().

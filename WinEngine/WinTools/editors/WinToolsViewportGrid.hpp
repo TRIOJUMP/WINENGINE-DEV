@@ -154,4 +154,46 @@ inline void drawViewportOriginLabels(
     dl->PopClipRect();
 }
 
+// Snap-to-grid partagé entre tous les ateliers WinTools (Animation, Particules, Tiled, Entité, Fighting).
+inline float snapFloatToGrid(float value, bool enabled, float step) noexcept {
+    if (!enabled || step <= 0.001f || !std::isfinite(value)) return value;
+    return std::round(value / step) * step;
+}
+
+inline sf::Vector2f snapVectorToGrid(sf::Vector2f v, bool enabled, float step) noexcept {
+    return {
+        snapFloatToGrid(v.x, enabled, step),
+        snapFloatToGrid(v.y, enabled, step)
+    };
+}
+
+inline bool drawSnapGridControls(bool& snapEnabled, float& gridStep, const char* idSuffix = "") {
+    bool changed = false;
+    ImGui::PushID(idSuffix);
+    changed |= ImGui::Checkbox("Snap grille", &snapEnabled);
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(76.f);
+    int stepIdx = 3;
+    constexpr float kSteps[] = {1.f, 2.f, 4.f, 8.f, 16.f, 32.f, 64.f};
+    constexpr const char* kStepLabels[] = {"1 px", "2 px", "4 px", "8 px", "16 px", "32 px", "64 px"};
+    for (int i = 0; i < 7; ++i) {
+        if (std::abs(gridStep - kSteps[i]) < 0.5f) {
+            stepIdx = i;
+            break;
+        }
+    }
+    if (ImGui::Combo("##pas", &stepIdx, kStepLabels, 7)) {
+        gridStep = kSteps[stepIdx];
+        changed = true;
+    }
+    ImGui::PopID();
+    return changed;
+}
+
+// Texte d'aide de navigation unifié.
+inline const char* viewportNavigationHint() noexcept {
+    return "Vue : clic droit / molette / Espace+glisser | Zoom : molette | Home : recentrer";
+}
+
 } // namespace win::tools
+

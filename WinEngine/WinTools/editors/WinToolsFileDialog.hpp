@@ -26,7 +26,12 @@ enum class WinToolsFileDialogKind {
     OpenPalette,
     SavePaletteAs,
     OpenCutterJson,
-    SaveCutterJson
+    SaveCutterJson,
+    SaveAudioFileAs,
+    OpenLayoutFile,
+    SaveLayoutFileAs,
+    OpenDataStudioFile,
+    SaveDataStudioFileAs
 };
 
 struct WinToolsFileDialogRequest {

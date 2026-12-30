@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>AnimationPage</class>
+ <widget class="QWidget" name="AnimationPage">
+  <layout class="QVBoxLayout" name="animationLayout">
+   <item>
+    <layout class="QHBoxLayout" name="animationToolbar">
+     <item><widget class="QPushButton" name="emptyAnimationButton"><property name="text"><string>Vide</string></property></widget></item>
+     <item><widget class="QPushButton" name="idlePresetButton"><property name="text"><string>Preset Idle</string></property></widget></item>
+     <item><widget class="QPushButton" name="openAnimationButton"><property name="text"><string>Ouvrir…</string></property></widget></item>
+     <item><widget class="QPushButton" name="saveAnimationButton"><property name="text"><string>Enregistrer</string></property></widget></item>
+     <item><widget class="QPushButton" name="saveAsAnimationButton"><property name="text"><string>Enregistrer sous…</string></property></widget></item>
+     <item><spacer name="animationToolbarSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>24</width><height>20</height></size></property></spacer></item>
+    </layout>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="clipNameLayout">
+     <item><widget class="QLabel" name="clipNameLabel"><property name="text"><string>Nom du clip</string></property></widget></item>
+     <item><widget class="QLineEdit" name="clipNameEdit"><property name="placeholderText"><string>animation</string></property></widget></item>
+     <item><widget class="QLabel" name="spriteSheetLabel"><property name="text"><string>Aucune spritesheet</string></property></widget></item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QSplitter" name="animationSplitter">
+     <property name="orientation"><enum>Qt::Horizontal</enum></property>
+     <widget class="QWidget" name="framePanel">
+      <layout class="QVBoxLayout" name="framePanelLayout">
+       <item><widget class="QLabel" name="framesTitle"><property name="text"><string>Frames</string></property></widget></item>
+       <item><widget class="QListWidget" name="frameList"/></item>
+       <item>
+        <layout class="QHBoxLayout" name="frameCrudLayout">
+         <item><widget class="QPushButton" name="addFrameButton"><property name="text"><string>Ajouter / dupliquer</string></property></widget></item>
+         <item><widget class="QPushButton" name="removeFrameButton"><property name="text"><string>Supprimer</string></property></widget></item>
+        </layout>
+       </item>
+       <item>
+        <layout class="QGridLayout" name="cutterLayout">
+         <item row="0" column="0"><widget class="QLabel" name="cutterFrameSizeLabel"><property name="text"><string>Frame L/H</string></property></widget></item>
+         <item row="0" column="1"><widget class="QSpinBox" name="cutterFrameWidthSpinBox"><property name="minimum"><number>1</number></property><property name="maximum"><number>100000</number></property><property name="value"><number>16</number></property></widget></item>
+         <item row="0" column="2"><widget class="QSpinBox" name="cutterFrameHeightSpinBox"><property name="minimum"><number>1</number></property><property name="maximum"><number>100000</number></property><property name="value"><number>16</number></property></widget></item>
+         <item row="1" column="0"><widget class="QLabel" name="cutterGridLabel"><property name="text"><string>Colonnes / lignes</string></property></widget></item>
+         <item row="1" column="1"><widget class="QSpinBox" name="cutterColumnsSpinBox"><property name="minimum"><number>1</number></property><property name="maximum"><number>10000</number></property><property name="value"><number>1</number></property></widget></item>
+         <item row="1" column="2"><widget class="QSpinBox" name="cutterRowsSpinBox"><property name="minimum"><number>1</number></property><property name="maximum"><number>10000</number></property><property name="value"><number>1</number></property></widget></item>
+         <item row="2" column="0"><widget class="QLabel" name="cutterModeLabel"><property name="text"><string>Mode</string></property></widget></item>
+         <item row="2" column="1" colspan="2"><widget class="QComboBox" name="cutterModeComboBox"><item><property name="text"><string>Grille</string></property><property name="userData" stdset="0"><number>0</number></property></item><item><property name="text"><string>Ligne par ligne</string></property><property name="userData" stdset="0"><number>1</number></property></item><item><property name="text"><string>Colonne par colonne</string></property><property name="userData" stdset="0"><number>2</number></property></item><item><property name="text"><string>Libre</string></property><property name="userData" stdset="0"><number>3</number></property></item><item><property name="text"><string>Composantes connexes</string></property><property name="userData" stdset="0"><number>4</number></property></item></widget></item>
+         <item row="3" column="0" colspan="3"><widget class="QPushButton" name="cutSpritesheetButton"><property name="text"><string>Découper la spritesheet</string></property></widget></item>
+        </layout>
+       </item>
+       <item><widget class="QSlider" name="animationTimelineSlider"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="minimum"><number>0</number></property><property name="maximum"><number>0</number></property></widget></item>
+       <item>
+        <layout class="QHBoxLayout" name="durationLayout">
+         <item><widget class="QLabel" name="frameDurationLabel"><property name="text"><string>Durée (s)</string></property></widget></item>
+         <item><widget class="QDoubleSpinBox" name="frameDurationSpinBox"><property name="decimals"><number>3</number></property><property name="minimum"><double>0.010000000000000</double></property><property name="maximum"><double>60.000000000000000</double></property><property name="singleStep"><double>0.010000000000000</double></property></widget></item>
+        </layout>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="framePropertiesGroup">
+         <property name="title"><string>Propriétés de la frame</string></property>
+         <layout class="QFormLayout" name="framePropertiesLayout">
+          <item row="0" column="0"><widget class="QLabel" name="frameNameLabel"><property name="text"><string>Nom</string></property></widget></item>
+          <item row="0" column="1"><widget class="QLineEdit" name="frameNameEdit"/></item>
+          <item row="1" column="0"><widget class="QLabel" name="frameRectXLabel"><property name="text"><string>Source X / Y</string></property></widget></item>
+          <item row="1" column="1">
+           <layout class="QHBoxLayout" name="frameRectOriginLayout">
+            <item><widget class="QSpinBox" name="frameXSpinBox"><property name="maximum"><number>1000000</number></property></widget></item>
+            <item><widget class="QSpinBox" name="frameYSpinBox"><property name="maximum"><number>1000000</number></property></widget></item>
+           </layout>
+          </item>
+          <item row="2" column="0"><widget class="QLabel" name="frameRectWidthLabel"><property name="text"><string>Largeur / hauteur</string></property></widget></item>
+          <item row="2" column="1">
+           <layout class="QHBoxLayout" name="frameRectSizeLayout">
+            <item><widget class="QSpinBox" name="frameWidthSpinBox"><property name="minimum"><number>1</number></property><property name="maximum"><number>1000000</number></property></widget></item>
+            <item><widget class="QSpinBox" name="frameHeightSpinBox"><property name="minimum"><number>1</number></property><property name="maximum"><number>1000000</number></property></widget></item>
+           </layout>
+          </item>
+          <item row="3" column="0"><widget class="QLabel" name="framePivotXLabel"><property name="text"><string>Pivot X / Y</string></property></widget></item>
+          <item row="3" column="1">
+           <layout class="QHBoxLayout" name="framePivotLayout">
+            <item><widget class="QDoubleSpinBox" name="framePivotXSpinBox"><property name="decimals"><number>3</number></property><property name="minimum"><double>-10.000000000000000</double></property><property name="maximum"><double>10.000000000000000</double></property><property name="singleStep"><double>0.050000000000000</double></property></widget></item>
+            <item><widget class="QDoubleSpinBox" name="framePivotYSpinBox"><property name="decimals"><number>3</number></property><property name="minimum"><double>-10.000000000000000</double></property><property name="maximum"><double>10.000000000000000</double></property><property name="singleStep"><double>0.050000000000000</double></property></widget></item>
+           </layout>
+          </item>
+         </layout>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="previewPanel">
+      <layout class="QVBoxLayout" name="previewPanelLayout">
+       <item><widget class="QLabel" name="previewTitle"><property name="text"><string>Aperçu — molette : zoom · clic droit : déplacement · Home : recentrer</string></property></widget></item>
+       <item><layout class="QHBoxLayout" name="animationPlaybackLayout"><item><widget class="QPushButton" name="playAnimationButton"><property name="text"><string>Lire</string></property></widget></item><item><widget class="QCheckBox" name="onionSkinCheckBox"><property name="text"><string>Image précédente (ghost)</string></property></widget></item><item><spacer name="playbackSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>24</width><height>20</height></size></property></spacer></item></layout></item>
+       <item><widget class="QWidget" name="animationViewportHost" native="true"/></item>
+       <item><widget class="QLabel" name="animationStatusLabel"><property name="text"><string>Ouvrez une animation ou créez-en une.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+      </layout>
+     </widget>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

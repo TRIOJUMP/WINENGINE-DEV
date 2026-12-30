@@ -1,10 +1,12 @@
 #pragma once
 
+#include "WinToolsHistory.hpp"
 #include <win/Audio/AudioManager.hpp>
 #include <nlohmann/json.hpp>
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -26,6 +28,17 @@ struct AudioBankEntry {
     float loopEnd = 0.0f;
     win::AudioEffectType effect = win::AudioEffectType::None;
     float effectMix = 0.5f;
+
+    // Paramètres d'édition & export audio (appliqués à l'export / création)
+    float trimStart = 0.0f;
+    float trimEnd = 0.0f;      // 0 = jusqu'à la fin du fichier
+    float fadeIn = 0.0f;
+    float fadeOut = 0.0f;
+    float gain = 1.0f;
+    bool normalize = false;
+    bool reverse = false;
+    bool bakePitch = true;
+    bool bakeEffect = true;
 
     nlohmann::json toJson() const;
     bool fromJson(const nlohmann::json& j, std::string* error = nullptr);
@@ -50,6 +63,18 @@ struct AudioBankDocument {
                                       const std::filesystem::path& bankPath) const;
 };
 
+struct DecodedAudioInfo {
+    bool valid = false;
+    std::string resolvedPath;
+    unsigned sampleRate = 0;
+    unsigned channels = 0;
+    std::uint64_t frameCount = 0;
+    float durationSec = 0.0f;
+    std::vector<float> waveformMin; // Enveloppe min par tranche [-1..1]
+    std::vector<float> waveformMax; // Enveloppe max par tranche [-1..1]
+    std::string error;
+};
+
 using AudioFilePickCallback = std::function<std::optional<std::filesystem::path>(
     bool save, const char* kind, const std::filesystem::path& initialPath, std::string* error)>;
 
@@ -69,10 +94,40 @@ public:
     bool addReference(const std::filesystem::path& audioFile,
                       win::SoundCategory category = win::SoundCategory::SFX,
                       std::string* error = nullptr);
+    bool updateEntry(std::size_t index, const AudioBankEntry& entry,
+                     std::string* error = nullptr);
+    bool removeEntry(std::size_t index);
     void playPreview(const std::string& id);
     void stopPreview(const std::string& id);
     void stopAll();
     void update();
+
+    // Édition, export et création de fichiers audio
+    bool exportEditedAudio(const AudioBankEntry& entry,
+                           const std::filesystem::path& outputPath,
+                           std::string* error = nullptr) const;
+    bool applyAndReplaceSelected(const std::filesystem::path& outputPath,
+                                 std::string* error = nullptr);
+    bool applyAndReplaceEntry(std::size_t index,
+                              const std::filesystem::path& outputPath,
+                              std::string* error = nullptr);
+    bool generateSynthWav(const std::filesystem::path& outputPath,
+                          int waveform,
+                          float frequencyHz,
+                          float endFrequencyHz,
+                          float durationSec,
+                          float amplitude,
+                          float decay,
+                          bool addToBank,
+                          std::string* error = nullptr);
+
+    // Historique (Undo / Redo)
+    void undo();
+    void redo();
+    void jumpToUndo(std::size_t idx);
+    void jumpToRedo(std::size_t idx);
+    void clearHistory() { m_history.clear(); }
+    WorkspaceHistoryView historyView() const { return m_history.makeView("Banque Audio"); }
 
     void renderUi();
 
@@ -82,7 +137,20 @@ public:
     bool isDirty() const { return m_dirty; }
     const std::string& getStatus() const { return m_status; }
 
+    // Exposé pour tests/inspection
+    static float computeEffectiveDuration(const AudioBankEntry& entry, float sourceDurationSec) noexcept;
+    static bool writeWavPcm16(const std::filesystem::path& path,
+                              const std::vector<float>& interleavedSamples,
+                              unsigned channels,
+                              unsigned sampleRate,
+                              std::string* error = nullptr);
+
 private:
+    struct Snapshot {
+        AudioBankDocument document;
+        int selectedIndex = -1;
+    };
+
     AudioBankDocument m_document;
     std::filesystem::path m_bankPath;
     win::AudioManager* m_audio = nullptr;
@@ -99,10 +167,38 @@ private:
     float m_topInset = -1.f;
     std::string m_status;
 
+    // Cache de métadonnées & forme d'onde de la sélection courante (corrige le bug de durée)
+    DecodedAudioInfo m_selectedInfo;
+    std::string m_cachedWaveformKey;
+    std::vector<float> m_vizBars = std::vector<float>(24, 0.f);
+    float m_vizPhase = 0.f;
+
+    // Générateur SFX intégré (créer des fichiers .wav directement dans WinTools)
+    int m_synthWave = 0; // 0=Sinus, 1=Carré, 2=Triangle, 3=Dent de scie, 4=Bruit
+    float m_synthFreq = 440.0f;
+    float m_synthEndFreq = 220.0f;
+    float m_synthDuration = 0.35f;
+    float m_synthAmplitude = 0.65f;
+    float m_synthDecay = 3.0f;
+    bool m_synthAddToBank = true;
+
+    // Historique Undo / Redo
+    LabeledHistory<Snapshot> m_history;
+    std::optional<Snapshot> m_editTransaction;
+    bool m_editTransactionDirty = false;
+
+    Snapshot captureSnapshot() const;
+    void applySnapshot(const Snapshot& snap);
+    void pushHistory(const char* label);
+    void beginEditTransaction();
+    void finishEditTransaction(const char* label);
+
     bool ensureLoadedInManager(const AudioBankEntry& entry, std::string* error = nullptr);
     void applyRuntimeParams(const AudioBankEntry& entry);
     void syncBuffersFromSelection();
+    void refreshSelectedAudioInfo(bool force = false);
     std::string makeUniqueId(const std::string& base) const;
+    void renderVisualizerPanel(const AudioBankEntry* entry, float height);
 };
 
 const char* soundCategoryName(win::SoundCategory category);

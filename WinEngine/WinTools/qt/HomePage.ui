@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>HomePage</class>
+ <widget class="QWidget" name="HomePage">
+  <layout class="QVBoxLayout" name="homeLayout">
+   <property name="spacing">
+    <number>18</number>
+   </property>
+   <property name="leftMargin">
+    <number>28</number>
+   </property>
+   <property name="topMargin">
+    <number>28</number>
+   </property>
+   <property name="rightMargin">
+    <number>28</number>
+   </property>
+   <property name="bottomMargin">
+    <number>28</number>
+   </property>
+   <item>
+    <widget class="QLabel" name="homeTitle">
+     <property name="text">
+      <string>Que voulez-vous créer ?</string>
+     </property>
+     <property name="styleSheet">
+      <string notr="true">font-size: 28px; font-weight: 700;</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="homeDescription">
+     <property name="text">
+      <string>WinTools relie vos fichiers aux systèmes de WinEngine.
+Tiled reste l’éditeur de cartes : cette vue ajoute seulement les entités runtime.</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <layout class="QGridLayout" name="actionsGrid">
+     <property name="horizontalSpacing">
+      <number>12</number>
+     </property>
+     <property name="verticalSpacing">
+      <number>12</number>
+     </property>
+     <item row="0" column="0">
+      <widget class="QPushButton" name="newAnimationButton">
+       <property name="minimumSize">
+        <size>
+         <width>200</width>
+         <height>44</height>
+        </size>
+       </property>
+       <property name="text">
+        <string>Nouvelle animation vide</string>
+       </property>
+      </widget>
+     </item>
+     <item row="1" column="0">
+      <widget class="QPushButton" name="idlePresetButton">
+       <property name="minimumSize">
+        <size>
+         <width>200</width>
+         <height>44</height>
+        </size>
+       </property>
+       <property name="text">
+        <string>Créer depuis le preset Idle</string>
+       </property>
+      </widget>
+     </item>
+     <item row="2" column="0">
+      <widget class="QPushButton" name="openAnimationButton">
+       <property name="minimumSize">
+        <size>
+         <width>200</width>
+         <height>44</height>
+        </size>
+       </property>
+       <property name="text">
+        <string>Ouvrir une animation…</string>
+       </property>
+      </widget>
+     </item>
+     <item row="3" column="0">
+      <widget class="QPushButton" name="openLevelButton">
+       <property name="minimumSize">
+        <size>
+         <width>200</width>
+         <height>44</height>
+        </size>
+       </property>
+       <property name="text">
+        <string>Ouvrir un niveau Tiled…</string>
+       </property>
+      </widget>
+     </item>
+     <item row="4" column="0">
+      <widget class="QPushButton" name="openAudioButton">
+       <property name="minimumSize">
+        <size>
+         <width>200</width>
+         <height>44</height>
+        </size>
+       </property>
+       <property name="text">
+        <string>Ouvrir le studio Audio</string>
+       </property>
+      </widget>
+     </item>
+     <item row="5" column="0">
+      <widget class="QPushButton" name="entityWorkspaceButton">
+       <property name="minimumSize"><size><width>200</width><height>44</height></size></property>
+       <property name="text"><string>Créer / ouvrir un profil d’entité</string></property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <spacer name="homeSpacer">
+     <property name="orientation">
+      <enum>Qt::Vertical</enum>
+     </property>
+     <property name="sizeHint" stdset="0">
+      <size>
+       <width>20</width>
+       <height>40</height>
+      </size>
+     </property>
+    </spacer>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

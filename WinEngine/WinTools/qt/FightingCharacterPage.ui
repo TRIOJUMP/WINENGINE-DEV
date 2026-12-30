@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>FightingCharacterPage</class>
+ <widget class="QWidget" name="FightingCharacterPage">
+  <layout class="QVBoxLayout" name="fighterPageLayout">
+   <item>
+    <layout class="QHBoxLayout" name="fighterToolbar">
+     <item><widget class="QPushButton" name="newFighterButton"><property name="text"><string>New character</string></property></widget></item>
+     <item><widget class="QPushButton" name="openFighterButton"><property name="text"><string>Open JSON…</string></property></widget></item>
+     <item><widget class="QPushButton" name="saveFighterButton"><property name="text"><string>Save</string></property></widget></item>
+     <item><widget class="QPushButton" name="saveAsFighterButton"><property name="text"><string>Save as…</string></property></widget></item>
+     <item><widget class="QLabel" name="fighterDocumentStatusLabel"><property name="text"><string>New character</string></property></widget></item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QTabWidget" name="fighterWorkspaceTabs">
+     <widget class="QWidget" name="fighterIdentityTab">
+      <attribute name="title"><string>Character</string></attribute>
+      <layout class="QVBoxLayout" name="fighterIdentityLayout">
+       <item>
+        <layout class="QFormLayout" name="fighterIdentityForm">
+         <item row="0" column="0"><widget class="QLabel" name="fighterIdLabel"><property name="text"><string>ID</string></property></widget></item><item row="0" column="1"><widget class="QLineEdit" name="fighterIdEdit"/></item>
+         <item row="1" column="0"><widget class="QLabel" name="fighterNameLabel"><property name="text"><string>Internal name</string></property></widget></item><item row="1" column="1"><widget class="QLineEdit" name="fighterNameEdit"/></item>
+         <item row="2" column="0"><widget class="QLabel" name="fighterDisplayNameLabel"><property name="text"><string>Display name</string></property></widget></item><item row="2" column="1"><widget class="QLineEdit" name="fighterDisplayNameEdit"/></item>
+         <item row="3" column="0"><widget class="QLabel" name="fighterAuthorLabel"><property name="text"><string>Author</string></property></widget></item><item row="3" column="1"><widget class="QLineEdit" name="fighterAuthorEdit"/></item>
+         <item row="4" column="0"><widget class="QLabel" name="fighterSpriteSheetLabel"><property name="text"><string>Sprite sheet</string></property></widget></item><item row="4" column="1"><widget class="QLineEdit" name="fighterSpriteSheetEdit"/></item>
+         <item row="5" column="0"><widget class="QLabel" name="fighterDescriptionLabel"><property name="text"><string>Description</string></property></widget></item><item row="5" column="1"><widget class="QPlainTextEdit" name="fighterDescriptionEdit"/></item>
+        </layout>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="fighterStatsGroup">
+         <property name="title"><string>Engine stats</string></property>
+         <layout class="QFormLayout" name="fighterStatsForm">
+          <item row="0" column="0"><widget class="QLabel" name="fighterHealthLabel"><property name="text"><string>Health</string></property></widget></item>
+          <item row="0" column="1"><widget class="QSpinBox" name="fighterHealthSpinBox"><property name="minimum"><number>1</number></property><property name="maximum"><number>1000000</number></property><property name="value"><number>1000</number></property></widget></item>
+          <item row="1" column="0"><widget class="QLabel" name="fighterWalkSpeedLabel"><property name="text"><string>Walk speed</string></property></widget></item>
+          <item row="1" column="1"><widget class="QDoubleSpinBox" name="fighterWalkSpeedSpinBox"><property name="maximum"><double>10000.0</double></property><property name="value"><double>3.0</double></property></widget></item>
+          <item row="2" column="0"><widget class="QLabel" name="fighterJumpSpeedLabel"><property name="text"><string>Jump speed</string></property></widget></item>
+          <item row="2" column="1"><widget class="QDoubleSpinBox" name="fighterJumpSpeedSpinBox"><property name="maximum"><double>10000.0</double></property><property name="value"><double>12.0</double></property></widget></item>
+          <item row="3" column="0"><widget class="QLabel" name="fighterGravityLabel"><property name="text"><string>Gravity</string></property></widget></item>
+          <item row="3" column="1"><widget class="QDoubleSpinBox" name="fighterGravitySpinBox"><property name="minimum"><double>-10000.0</double></property><property name="maximum"><double>10000.0</double></property><property name="value"><double>0.8</double></property></widget></item>
+         </layout>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="fighterMovesTab">
+      <attribute name="title"><string>Moves and collision</string></attribute>
+      <layout class="QVBoxLayout" name="fighterMovesLayout">
+       <item>
+        <widget class="QSplitter" name="fighterMoveSplitter">
+         <property name="orientation"><enum>Qt::Horizontal</enum></property>
+         <widget class="QWidget" name="fighterMoveListPane" native="true">
+          <layout class="QVBoxLayout" name="fighterMoveListLayout">
+           <item><widget class="QLabel" name="fighterMoveListTitle"><property name="text"><string>Moves</string></property></widget></item>
+           <item><widget class="QListWidget" name="fighterMoveList"/></item>
+           <item><layout class="QHBoxLayout" name="fighterMoveListActions">
+            <item><widget class="QPushButton" name="addFighterMoveButton"><property name="text"><string>Add</string></property></widget></item>
+            <item><widget class="QPushButton" name="removeFighterMoveButton"><property name="text"><string>Remove</string></property></widget></item>
+           </layout></item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="fighterMoveEditorPane" native="true">
+          <layout class="QVBoxLayout" name="fighterMoveEditorLayout">
+           <item>
+            <layout class="QFormLayout" name="fighterMoveForm">
+             <item row="0" column="0"><widget class="QLabel" name="fighterMoveNameLabel"><property name="text"><string>Move name</string></property></widget></item><item row="0" column="1"><widget class="QLineEdit" name="fighterMoveNameEdit"/></item>
+             <item row="1" column="0"><widget class="QLabel" name="fighterMoveCategoryLabel"><property name="text"><string>Category</string></property></widget></item><item row="1" column="1"><widget class="QLineEdit" name="fighterMoveCategoryEdit"/></item>
+             <item row="2" column="0"><widget class="QLabel" name="fighterMoveFramesLabel"><property name="text"><string>Total / startup / active / recovery</string></property></widget></item>
+             <item row="2" column="1"><layout class="QHBoxLayout" name="fighterMoveFrames">
+              <item><widget class="QSpinBox" name="fighterTotalFramesSpinBox"><property name="maximum"><number>10000</number></property></widget></item>
+              <item><widget class="QSpinBox" name="fighterStartupFramesSpinBox"><property name="maximum"><number>10000</number></property></widget></item>
+              <item><widget class="QSpinBox" name="fighterActiveFramesSpinBox"><property name="maximum"><number>10000</number></property></widget></item>
+              <item><widget class="QSpinBox" name="fighterRecoveryFramesSpinBox"><property name="maximum"><number>10000</number></property></widget></item>
+             </layout></item>
+             <item row="3" column="0"><widget class="QLabel" name="fighterMoveDamageLabel"><property name="text"><string>Damage / stun</string></property></widget></item><item row="3" column="1"><layout class="QHBoxLayout" name="fighterMoveDamage"><item><widget class="QSpinBox" name="fighterDamageSpinBox"><property name="maximum"><number>100000</number></property></widget></item><item><widget class="QSpinBox" name="fighterStunSpinBox"><property name="maximum"><number>100000</number></property></widget></item></layout></item>
+             <item row="4" column="0"><widget class="QLabel" name="fighterMoveAnimationLabel"><property name="text"><string>Animation</string></property></widget></item><item row="4" column="1"><widget class="QLineEdit" name="fighterMoveAnimationEdit"/></item>
+             <item row="5" column="0"><widget class="QLabel" name="fighterMoveCancelLabel"><property name="text"><string>Cancel into</string></property></widget></item><item row="5" column="1"><widget class="QLineEdit" name="fighterMoveCancelEdit"/></item>
+             <item row="6" column="0"><widget class="QLabel" name="fighterMoveLinksLabel"><property name="text"><string>Startup / hit SFX and VFX</string></property></widget></item>
+             <item row="6" column="1"><layout class="QGridLayout" name="fighterMoveLinks">
+              <item row="0" column="0"><widget class="QLineEdit" name="fighterStartSoundEdit"><property name="placeholderText"><string>Startup sound</string></property></widget></item><item row="0" column="1"><widget class="QLineEdit" name="fighterHitSoundEdit"><property name="placeholderText"><string>Hit sound</string></property></widget></item>
+              <item row="1" column="0"><widget class="QLineEdit" name="fighterStartEffectEdit"><property name="placeholderText"><string>Startup effect</string></property></widget></item><item row="1" column="1"><widget class="QLineEdit" name="fighterHitEffectEdit"><property name="placeholderText"><string>Hit effect</string></property></widget></item>
+             </layout></item>
+             <item row="7" column="0"><widget class="QLabel" name="fighterCanCancelLabel"><property name="text"><string>Cancel</string></property></widget></item><item row="7" column="1"><widget class="QCheckBox" name="fighterCanCancelCheckBox"><property name="text"><string>Can cancel</string></property></widget></item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QTabWidget" name="fighterColliderTabs">
+             <widget class="QWidget" name="fighterHitboxTab"><attribute name="title"><string>Hitboxes</string></attribute><layout class="QVBoxLayout" name="fighterHitboxLayout"><item><widget class="QTableWidget" name="fighterHitboxTable"/></item><item><layout class="QHBoxLayout" name="fighterHitboxActions"><item><widget class="QPushButton" name="addFighterHitboxButton"><property name="text"><string>Add hitbox</string></property></widget></item><item><widget class="QPushButton" name="removeFighterHitboxButton"><property name="text"><string>Remove</string></property></widget></item></layout></item></layout></widget>
+             <widget class="QWidget" name="fighterHurtboxTab"><attribute name="title"><string>Hurtboxes</string></attribute><layout class="QVBoxLayout" name="fighterHurtboxLayout"><item><widget class="QTableWidget" name="fighterHurtboxTable"/></item><item><layout class="QHBoxLayout" name="fighterHurtboxActions"><item><widget class="QPushButton" name="addFighterHurtboxButton"><property name="text"><string>Add hurtbox</string></property></widget></item><item><widget class="QPushButton" name="removeFighterHurtboxButton"><property name="text"><string>Remove</string></property></widget></item></layout></item></layout></widget>
+             <widget class="QWidget" name="fighterPushboxTab"><attribute name="title"><string>Pushboxes</string></attribute><layout class="QVBoxLayout" name="fighterPushboxLayout"><item><widget class="QTableWidget" name="fighterPushboxTable"/></item><item><layout class="QHBoxLayout" name="fighterPushboxActions"><item><widget class="QPushButton" name="addFighterPushboxButton"><property name="text"><string>Add pushbox</string></property></widget></item><item><widget class="QPushButton" name="removeFighterPushboxButton"><property name="text"><string>Remove</string></property></widget></item></layout></item></layout></widget>
+            </widget>
+           </item>
+           <item><widget class="QLabel" name="fighterPreviewNoteLabel"><property name="text"><string>CharacterData JSON is saved in the WinEngine format. Live combat simulation is not part of this editor yet.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+          </layout>
+         </widget>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="fighterPreviewTab">
+      <attribute name="title"><string>Collider preview</string></attribute>
+      <layout class="QVBoxLayout" name="fighterPreviewLayout">
+       <item><widget class="QWidget" name="fighterPreviewHost" native="true"/></item>
+       <item><layout class="QHBoxLayout" name="fighterTimelineLayout"><item><widget class="QLabel" name="fighterFrameLabel"><property name="text"><string>Move frame</string></property></widget></item><item><widget class="QSlider" name="fighterFrameSlider"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="maximum"><number>30</number></property></widget></item><item><widget class="QLabel" name="fighterFrameStatusLabel"><property name="text"><string>0 / 30</string></property></widget></item></layout></item>
+       <item><widget class="QLabel" name="fighterPreviewStatusLabel"><property name="text"><string>Select a move and edit its local-space boxes.</string></property></widget></item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="fighterAdvancedJsonTab">
+      <attribute name="title"><string>Advanced engine data</string></attribute>
+      <layout class="QVBoxLayout" name="fighterAdvancedJsonLayout">
+       <item><widget class="QLabel" name="fighterAdvancedJsonHelp"><property name="text"><string>Access the complete CharacterData model, including state animations, input motions, AI settings and custom data. JSON is validated by the engine model before replacing the document.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+       <item><widget class="QPlainTextEdit" name="fighterAdvancedJsonEdit"><property name="placeholderText"><string>Complete engine CharacterData JSON</string></property></widget></item>
+       <item><widget class="QPushButton" name="applyFighterAdvancedJsonButton"><property name="text"><string>Validate and apply full CharacterData</string></property></widget></item>
+      </layout>
+     </widget>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

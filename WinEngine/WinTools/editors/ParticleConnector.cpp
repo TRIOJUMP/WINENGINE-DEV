@@ -50,9 +50,11 @@ ParticleConnectorWorkspace::ParticleConnectorWorkspace() {
 void ParticleConnectorWorkspace::ensureDefaultEmitter() {
     if (m_emitters.empty()) {
         m_particles.addPreset("spark_demo", win::Effects::PresetType::Spark, {0.f, 0.f});
+        m_particles.getEmitter("spark_demo").active = false;
         m_emitters.push_back("spark_demo");
         m_selectedEmitter = 0;
-        m_status = "Preset 'Spark' prêt. Ajoutez ou sauvegardez des configurations JSON/INI.";
+        m_paused = true;
+        m_status = "Émetteur 'spark_demo' prêt (en pause). Cliquez sur Play ou Burst pour jouer.";
     }
 }
 
@@ -70,7 +72,82 @@ std::vector<std::string> ParticleConnectorWorkspace::getEmitterIds() const {
     return m_particles.getEmitterNames();
 }
 
+ParticleConnectorWorkspace::Snapshot ParticleConnectorWorkspace::captureSnapshot() const {
+    Snapshot snap;
+    snap.wind = m_wind;
+    snap.selectedEmitter = m_selectedEmitter;
+    auto& ps = const_cast<win::Effects::ParticleSystem&>(m_particles);
+    for (const auto& name : m_emitters) {
+        if (!ps.hasEmitter(name)) continue;
+        EmitterRecord rec;
+        rec.name = name;
+        const auto& em = ps.getEmitter(name);
+        rec.position = em.position;
+        rec.active = em.active;
+        rec.config = ps.getConfig(name);
+        snap.emitters.push_back(std::move(rec));
+    }
+    return snap;
+}
+
+void ParticleConnectorWorkspace::applySnapshot(const Snapshot& snap) {
+    const auto existing = m_particles.getEmitterNames();
+    for (const auto& name : existing) {
+        m_particles.removeEmitter(name);
+    }
+    m_wind = snap.wind;
+    m_particles.setGlobalWind(m_wind);
+    for (const auto& rec : snap.emitters) {
+        m_particles.addEmitter(rec.name, rec.position);
+        m_particles.setConfig(rec.name, rec.config);
+        m_particles.getEmitter(rec.name).active = rec.active;
+    }
+    refreshEmitterList();
+    if (m_emitters.empty()) {
+        m_selectedEmitter = -1;
+    } else {
+        m_selectedEmitter = std::clamp(snap.selectedEmitter, 0, static_cast<int>(m_emitters.size()) - 1);
+    }
+}
+
+void ParticleConnectorWorkspace::pushHistory(const char* label) {
+    m_history.push(captureSnapshot(), label ? label : "Modification particules");
+}
+
+void ParticleConnectorWorkspace::undo() {
+    Snapshot restored;
+    if (m_history.undo(captureSnapshot(), restored)) {
+        applySnapshot(restored);
+        m_status = "Action particules annulée.";
+    }
+}
+
+void ParticleConnectorWorkspace::redo() {
+    Snapshot restored;
+    if (m_history.redo(captureSnapshot(), restored)) {
+        applySnapshot(restored);
+        m_status = "Action particules rétablie.";
+    }
+}
+
+void ParticleConnectorWorkspace::jumpToUndo(std::size_t idx) {
+    Snapshot restored;
+    if (m_history.jumpToUndo(idx, captureSnapshot(), restored)) {
+        applySnapshot(restored);
+        m_status = "Retour à l'étape particules sélectionnée.";
+    }
+}
+
+void ParticleConnectorWorkspace::jumpToRedo(std::size_t idx) {
+    Snapshot restored;
+    if (m_history.jumpToRedo(idx, captureSnapshot(), restored)) {
+        applySnapshot(restored);
+        m_status = "Étape particules rétablie.";
+    }
+}
+
 void ParticleConnectorWorkspace::addPresetEmitter(int presetIndex) {
+    pushHistory("Ajout émetteur preset");
     std::string base = m_newEmitterName[0] != '\0'
         ? std::string(m_newEmitterName.data())
         : std::string(kPresetNames[presetIndex]);
@@ -79,7 +156,15 @@ void ParticleConnectorWorkspace::addPresetEmitter(int presetIndex) {
     while (m_particles.hasEmitter(name)) {
         name = base + "_" + std::to_string(suffix++);
     }
-    m_particles.addPreset(name, static_cast<win::Effects::PresetType>(presetIndex), {0.f, 0.f});
+    const sf::Vector2f spawnPos = snapVectorToGrid(m_viewCenter, m_snapEnabled, m_gridStep);
+    m_particles.addPreset(name, static_cast<win::Effects::PresetType>(presetIndex), spawnPos);
+    auto& em = m_particles.getEmitter(name);
+    if (!m_autoPlayOnAdd) {
+        em.active = false;
+        m_particles.clearParticles(name);
+    } else {
+        m_paused = false;
+    }
     refreshEmitterList();
     for (std::size_t i = 0; i < m_emitters.size(); ++i) {
         if (m_emitters[i] == name) {
@@ -87,17 +172,27 @@ void ParticleConnectorWorkspace::addPresetEmitter(int presetIndex) {
             break;
         }
     }
-    m_status = "Émetteur preset ajouté : " + name;
+    m_status = m_autoPlayOnAdd
+        ? ("Émetteur preset ajouté et lancé : " + name)
+        : ("Émetteur preset ajouté (en attente) : " + name + " - cliquez Play pour jouer.");
 }
 
 void ParticleConnectorWorkspace::addEmptyEmitter() {
+    pushHistory("Ajout émetteur vide");
     std::string base = m_newEmitterName[0] != '\0' ? std::string(m_newEmitterName.data()) : "emitter";
     std::string name = base;
     int suffix = 2;
     while (m_particles.hasEmitter(name)) {
         name = base + "_" + std::to_string(suffix++);
     }
-    m_particles.addEmitter(name, {0.f, 0.f});
+    const sf::Vector2f spawnPos = snapVectorToGrid(m_viewCenter, m_snapEnabled, m_gridStep);
+    m_particles.addEmitter(name, spawnPos);
+    auto& em = m_particles.getEmitter(name);
+    if (!m_autoPlayOnAdd) {
+        em.active = false;
+    } else {
+        m_paused = false;
+    }
     refreshEmitterList();
     for (std::size_t i = 0; i < m_emitters.size(); ++i) {
         if (m_emitters[i] == name) {
@@ -108,8 +203,41 @@ void ParticleConnectorWorkspace::addEmptyEmitter() {
     m_status = "Émetteur vide ajouté : " + name;
 }
 
+void ParticleConnectorWorkspace::replaySelectedOrAll() {
+    m_paused = false;
+    if (m_selectedEmitter >= 0 && m_selectedEmitter < static_cast<int>(m_emitters.size())) {
+        const std::string& name = m_emitters[static_cast<std::size_t>(m_selectedEmitter)];
+        auto& em = m_particles.getEmitter(name);
+        m_particles.clearParticles(name);
+        em.active = true;
+        if (em.config.burstCount > 0) {
+            m_particles.burst(name, em.config.burstCount);
+        }
+        m_status = "Lecture : " + name;
+    } else {
+        for (const auto& name : m_emitters) {
+            auto& em = m_particles.getEmitter(name);
+            m_particles.clearParticles(name);
+            em.active = true;
+            if (em.config.burstCount > 0) m_particles.burst(name, em.config.burstCount);
+        }
+        m_status = "Lecture de tous les émetteurs.";
+    }
+}
+
+void ParticleConnectorWorkspace::stopAllAndReset() {
+    m_paused = true;
+    m_particles.stopAll();
+    for (const auto& name : m_emitters) {
+        m_particles.getEmitter(name).active = false;
+        m_particles.clearParticles(name);
+    }
+    m_status = "Simulation stoppée et vidée.";
+}
+
 void ParticleConnectorWorkspace::triggerEffect(const std::string& name, const sf::Vector2f& pos) {
     if (m_particles.hasEmitter(name)) {
+        m_paused = false;
         m_particles.setPosition(name, pos);
         m_particles.burst(name, std::max(1, m_particles.getConfig(name).burstCount));
     }
@@ -182,6 +310,11 @@ sf::FloatRect ParticleConnectorWorkspace::previewBounds(const sf::RenderWindow& 
     return sf::FloatRect({left, top}, {width, height});
 }
 
+sf::Vector2f ParticleConnectorWorkspace::screenToWorld(sf::Vector2i px) const noexcept {
+    const sf::Vector2f offset = sf::Vector2f(px) - (m_canvas.position + m_canvas.size * 0.5f);
+    return m_viewCenter + offset / std::max(0.01f, m_viewZoom);
+}
+
 void ParticleConnectorWorkspace::renderPreview(sf::RenderWindow& window) {
     const sf::FloatRect canvas = previewBounds(window);
     const sf::Vector2u ws = window.getSize();
@@ -199,7 +332,7 @@ void ParticleConnectorWorkspace::renderPreview(sf::RenderWindow& window) {
     window.setView(view);
 
     if (m_showGrid) {
-        drawAdaptiveViewportGrid(window, view, canvas, 16.f, true);
+        drawAdaptiveViewportGrid(window, view, canvas, m_gridStep, true);
     } else {
         sf::RectangleShape bg(view.getSize());
         bg.setPosition(m_viewCenter - view.getSize() * 0.5f);
@@ -208,6 +341,62 @@ void ParticleConnectorWorkspace::renderPreview(sf::RenderWindow& window) {
     }
 
     m_particles.render(window);
+
+    // Gizmos d'émetteurs (visibles et déplaçables à la souris avec snap grille)
+    const float invZ = 1.f / std::max(0.05f, m_viewZoom);
+    for (std::size_t i = 0; i < m_emitters.size(); ++i) {
+        const std::string& name = m_emitters[i];
+        if (!m_particles.hasEmitter(name)) continue;
+        const auto& em = m_particles.getEmitter(name);
+        const bool sel = static_cast<int>(i) == m_selectedEmitter;
+        const sf::Color col = sel
+            ? (em.active && !m_paused ? sf::Color(70, 225, 150, 240) : sf::Color(250, 195, 70, 240))
+            : sf::Color(135, 165, 200, 175);
+
+        // Zone d'émission (Circle / Ring / Rectangle / Line)
+        if (sel) {
+            const auto& cfg = em.config;
+            if (cfg.emitterShape == win::Effects::EmitterShape::Circle ||
+                cfg.emitterShape == win::Effects::EmitterShape::Ring) {
+                const float r = std::max(2.f, cfg.emitterRadius);
+                sf::CircleShape zone(r);
+                zone.setOrigin({r, r});
+                zone.setPosition(em.position);
+                zone.setFillColor(sf::Color(col.r, col.g, col.b, 14));
+                zone.setOutlineThickness(1.2f * invZ);
+                zone.setOutlineColor(sf::Color(col.r, col.g, col.b, 140));
+                window.draw(zone);
+            } else if (cfg.emitterShape == win::Effects::EmitterShape::Rectangle) {
+                const sf::Vector2f sz(std::max(4.f, cfg.emitterSize.x), std::max(4.f, cfg.emitterSize.y));
+                sf::RectangleShape zone(sz);
+                zone.setOrigin(sz * 0.5f);
+                zone.setPosition(em.position);
+                zone.setFillColor(sf::Color(col.r, col.g, col.b, 14));
+                zone.setOutlineThickness(1.2f * invZ);
+                zone.setOutlineColor(sf::Color(col.r, col.g, col.b, 140));
+                window.draw(zone);
+            }
+        }
+
+        // Poignée centrale
+        const float r = (sel ? 9.f : 6.f) * invZ;
+        sf::CircleShape ring(r);
+        ring.setOrigin({r, r});
+        ring.setPosition(em.position);
+        ring.setFillColor(sf::Color(col.r, col.g, col.b, sel ? 45 : 25));
+        ring.setOutlineThickness((sel ? 1.8f : 1.2f) * invZ);
+        ring.setOutlineColor(col);
+        window.draw(ring);
+
+        const float cross = 13.f * invZ;
+        sf::VertexArray lines(sf::PrimitiveType::Lines);
+        lines.append({{em.position.x - cross, em.position.y}, col});
+        lines.append({{em.position.x + cross, em.position.y}, col});
+        lines.append({{em.position.x, em.position.y - cross}, col});
+        lines.append({{em.position.x, em.position.y + cross}, col});
+        window.draw(lines);
+    }
+
     window.setView(previous);
     if (m_showGrid) {
         drawViewportOriginLabels(window, view, canvas, true);
@@ -216,32 +405,71 @@ void ParticleConnectorWorkspace::renderPreview(sf::RenderWindow& window) {
 
 void ParticleConnectorWorkspace::handleEvent(const sf::Event& event) {
     if (const auto* key = event.getIf<sf::Event::KeyPressed>()) {
-        if (key->code == sf::Keyboard::Key::Space) m_spaceHeld = true;
-        if (key->code == sf::Keyboard::Key::Home) resetView();
+        if (!ImGui::GetIO().WantTextInput) {
+            if (key->code == sf::Keyboard::Key::Space) m_spaceHeld = true;
+            if (key->code == sf::Keyboard::Key::Home) resetView();
+        }
     } else if (const auto* key = event.getIf<sf::Event::KeyReleased>()) {
         if (key->code == sf::Keyboard::Key::Space) m_spaceHeld = false;
     } else if (event.is<sf::Event::FocusLost>()) {
         m_spaceHeld = false;
         m_panning = false;
+        m_draggingEmitter = false;
     } else if (const auto* wheel = event.getIf<sf::Event::MouseWheelScrolled>()) {
         const sf::Vector2f mouse(wheel->position);
         if (ImGui::GetIO().WantCaptureMouse || !m_canvas.contains(mouse)) return;
-        // Le point sous le curseur reste sous le curseur.
         const sf::Vector2f offset = mouse - (m_canvas.position + m_canvas.size * 0.5f);
         const sf::Vector2f anchor = m_viewCenter + offset / m_viewZoom;
         m_viewZoom = std::clamp(m_viewZoom * std::pow(1.15f, wheel->delta), 0.1f, 10.f);
         m_viewCenter = anchor - offset / m_viewZoom;
     } else if (const auto* pressed = event.getIf<sf::Event::MouseButtonPressed>()) {
         if (ImGui::GetIO().WantCaptureMouse || !m_canvas.contains(sf::Vector2f(pressed->position))) return;
-        // Tous les boutons déplacent la vue : il n'y a rien à sélectionner dans cet aperçu.
-        m_panning = true;
-        m_lastMouse = pressed->position;
+        if (pressed->button == sf::Mouse::Button::Middle ||
+            pressed->button == sf::Mouse::Button::Right ||
+            (pressed->button == sf::Mouse::Button::Left && m_spaceHeld)) {
+            m_panning = true;
+            m_lastMouse = pressed->position;
+            return;
+        }
+        if (pressed->button == sf::Mouse::Button::Left) {
+            const sf::Vector2f world = screenToWorld(pressed->position);
+            const float pickR = 16.f / std::max(0.05f, m_viewZoom);
+            for (std::size_t i = 0; i < m_emitters.size(); ++i) {
+                const std::string& name = m_emitters[i];
+                if (!m_particles.hasEmitter(name)) continue;
+                const sf::Vector2f pos = m_particles.getEmitter(name).position;
+                const sf::Vector2f d = world - pos;
+                if (d.x * d.x + d.y * d.y <= pickR * pickR) {
+                    m_selectedEmitter = static_cast<int>(i);
+                    m_dragStartSnapshot = captureSnapshot();
+                    m_dragMoved = false;
+                    m_draggingEmitter = true;
+                    m_emitterDragOffset = pos - world;
+                    return;
+                }
+            }
+            // Clic dans le vide : déplacer la vue
+            m_panning = true;
+            m_lastMouse = pressed->position;
+        }
     } else if (event.is<sf::Event::MouseButtonReleased>()) {
+        if (m_draggingEmitter && m_dragMoved) {
+            m_history.push(m_dragStartSnapshot, "Déplacement émetteur");
+        }
         m_panning = false;
+        m_draggingEmitter = false;
+        m_dragMoved = false;
     } else if (const auto* moved = event.getIf<sf::Event::MouseMoved>()) {
-        if (!m_panning) return;
-        m_viewCenter -= sf::Vector2f(moved->position - m_lastMouse) / m_viewZoom;
-        m_lastMouse = moved->position;
+        if (m_draggingEmitter && m_selectedEmitter >= 0 &&
+            m_selectedEmitter < static_cast<int>(m_emitters.size())) {
+            const std::string& name = m_emitters[static_cast<std::size_t>(m_selectedEmitter)];
+            const sf::Vector2f target = screenToWorld(moved->position) + m_emitterDragOffset;
+            m_particles.setPosition(name, snapVectorToGrid(target, m_snapEnabled, m_gridStep));
+            m_dragMoved = true;
+        } else if (m_panning) {
+            m_viewCenter -= sf::Vector2f(moved->position - m_lastMouse) / m_viewZoom;
+            m_lastMouse = moved->position;
+        }
     }
 }
 
@@ -259,9 +487,14 @@ void ParticleConnectorWorkspace::renderUi() {
         ImGui::TextDisabled("WinEngine ParticleSystem (natif)");
         ImGui::Separator();
         if (ImGui::Button("Recentrer la vue")) resetView();
-        ImGui::TextDisabled("Déplacer : glisser | Zoom : molette");
+        ImGui::SameLine();
+        ImGui::Checkbox("Grille", &m_showGrid);
+        drawSnapGridControls(m_snapEnabled, m_gridStep, "part_snap");
+        ImGui::TextDisabled("Glisser la cible : déplacer l'émetteur | %s", viewportNavigationHint());
+        ImGui::Separator();
         ImGui::InputText("Nom", m_newEmitterName.data(), m_newEmitterName.size());
         ImGui::Combo("Preset", &m_selectedPreset, kPresetNames, 14);
+        ImGui::Checkbox("Lecture auto à l'ajout", &m_autoPlayOnAdd);
         if (ImGui::Button("Ajouter Preset", ImVec2(-1.f, 0.f))) {
             addPresetEmitter(m_selectedPreset);
         }
@@ -269,15 +502,21 @@ void ParticleConnectorWorkspace::renderUi() {
             addEmptyEmitter();
         }
         ImGui::Separator();
-        if (ImGui::Button(m_paused ? "Reprendre" : "Pause")) {
+        if (ImGui::Button(m_paused ? "Play" : "Pause")) {
             m_paused = !m_paused;
+            if (!m_paused && m_selectedEmitter >= 0 &&
+                m_selectedEmitter < static_cast<int>(m_emitters.size())) {
+                m_particles.getEmitter(m_emitters[static_cast<std::size_t>(m_selectedEmitter)]).active = true;
+            }
         }
         ImGui::SameLine();
-        if (ImGui::Button("Tout stopper")) {
-            m_particles.stopAll();
+        if (ImGui::Button("Rejouer")) {
+            replaySelectedOrAll();
         }
         ImGui::SameLine();
-        ImGui::Checkbox("Grille", &m_showGrid);
+        if (ImGui::Button("Stop")) {
+            stopAllAndReset();
+        }
 
         if (ImGui::Combo("Qualité", &m_quality, kQualityNames, 4)) {
             m_particles.setQuality(static_cast<win::Effects::ParticleQuality>(m_quality));
@@ -334,7 +573,16 @@ void ParticleConnectorWorkspace::renderUi() {
             auto& emitter = m_particles.getEmitter(name);
             auto& cfg = emitter.config;
 
+            if (ImGui::Button("Play émetteur")) {
+                m_paused = false;
+                emitter.active = true;
+                if (cfg.burstCount > 0 && m_particles.getParticleCount(name) == 0) {
+                    m_particles.burst(name, cfg.burstCount);
+                }
+            }
+            ImGui::SameLine();
             if (ImGui::Button("Burst")) {
+                m_paused = false;
                 m_particles.burst(name, std::max(10, cfg.burstCount));
             }
             ImGui::SameLine();
@@ -342,11 +590,16 @@ void ParticleConnectorWorkspace::renderUi() {
                 m_particles.clearParticles(name);
             }
             ImGui::SameLine();
-            if (ImGui::Button("Supprimer")) {
+            if (ImGui::Button("Suppr")) {
+                pushHistory("Suppression émetteur");
                 m_particles.removeEmitter(name);
                 refreshEmitterList();
                 ImGui::End();
                 return;
+            }
+            float pos[2] = {emitter.position.x, emitter.position.y};
+            if (ImGui::DragFloat2("Position (px)", pos, m_snapEnabled ? m_gridStep : 1.f)) {
+                m_particles.setPosition(name, snapVectorToGrid({pos[0], pos[1]}, m_snapEnabled, m_gridStep));
             }
             ImGui::Checkbox("Actif", &emitter.active);
             ImGui::SameLine();

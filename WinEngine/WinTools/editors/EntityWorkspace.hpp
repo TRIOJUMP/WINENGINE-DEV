@@ -2,6 +2,7 @@
 
 #include "AudioConnector.hpp"
 #include "ParticleConnector.hpp"
+#include "WinToolsHistory.hpp"
 
 #include <win/Animation/AnimFormat.hpp>
 #include <win/Tools/WinToolsAssets.hpp>
@@ -55,6 +56,7 @@ struct EntityProfile {
     std::map<std::string, std::string> properties;
     std::vector<EntityCollider> colliders;
 
+    void applyArchetype(int index);
     bool validate(std::string* error = nullptr) const;
     nlohmann::json toJson() const;
     bool fromJson(const nlohmann::json& j, std::string* error = nullptr);
@@ -92,6 +94,14 @@ public:
     bool isDirty() const { return m_dirty; }
     const std::string& getStatus() const { return m_status; }
 
+    // Historique (Undo / Redo)
+    void undo();
+    void redo();
+    void jumpToUndo(std::size_t idx);
+    void jumpToRedo(std::size_t idx);
+    void clearHistory() { m_history.clear(); }
+    WorkspaceHistoryView historyView() const { return m_history.makeView("Entite"); }
+
 private:
     EntityProfile m_profile;
     std::filesystem::path m_path;
@@ -119,13 +129,31 @@ private:
 
     bool m_dirty = false;
     bool m_showGrid = true;
+    bool m_snapEnabled = true;
+    float m_gridStep = 8.f;
+    int m_archetypeIdx = 0;
     sf::Vector2f m_viewCenter{0.f, -32.f};
     float m_viewZoom = 1.f;
     bool m_viewDragging = false;
     int m_selectedCollider = -1;
+    bool m_colliderDragging = false;
+    sf::Vector2f m_colliderDragOffset{0.f, 0.f};
     float m_topInset = -1.f;
     std::string m_status;
 
+    struct Snapshot {
+        EntityProfile profile;
+        int selectedCollider = -1;
+    };
+    LabeledHistory<Snapshot> m_history;
+    Snapshot m_dragStartSnapshot;
+    bool m_colliderDragMoved = false;
+
+    Snapshot captureSnapshot() const { return {m_profile, m_selectedCollider}; }
+    void applySnapshot(const Snapshot& snap);
+    void pushHistory(const char* label);
+
+    void applyArchetypeTemplate(int archetypeIdx);
     void updatePreviewNavigation(const sf::FloatRect& canvas, const sf::Vector2u& windowSize);
     void renderColliders(sf::RenderWindow& window) const;
     void renderCollidersUi();
@@ -135,3 +163,4 @@ private:
 };
 
 } // namespace win::tools
+

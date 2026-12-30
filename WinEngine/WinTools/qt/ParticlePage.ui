@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>ParticlePage</class>
+ <widget class="QWidget" name="ParticlePage">
+  <layout class="QVBoxLayout" name="particleLayout">
+   <item>
+    <layout class="QHBoxLayout" name="particleToolbar">
+     <item><widget class="QComboBox" name="particlePresetComboBox"><item><property name="text"><string>Fire</string></property></item><item><property name="text"><string>Smoke</string></property></item><item><property name="text"><string>Explosion</string></property></item><item><property name="text"><string>Spark</string></property></item><item><property name="text"><string>Magic</string></property></item><item><property name="text"><string>Blood</string></property></item><item><property name="text"><string>Bubble</string></property></item><item><property name="text"><string>Stars</string></property></item><item><property name="text"><string>Rain</string></property></item><item><property name="text"><string>Snow</string></property></item><item><property name="text"><string>Confetti</string></property></item><item><property name="text"><string>Hearts</string></property></item><item><property name="text"><string>Portal</string></property></item><item><property name="text"><string>Electric</string></property></item></widget></item>
+     <item><widget class="QPushButton" name="addParticlePresetButton"><property name="text"><string>Ajouter preset</string></property></widget></item>
+     <item><widget class="QPushButton" name="addParticleEmitterButton"><property name="text"><string>Émetteur vide</string></property></widget></item>
+     <item><widget class="QPushButton" name="openParticleConfigButton"><property name="text"><string>Ouvrir JSON/INI…</string></property></widget></item>
+     <item><widget class="QPushButton" name="saveParticleConfigButton"><property name="text"><string>Enregistrer config…</string></property></widget></item>
+    </layout>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="particleActionsLayout">
+     <item><widget class="QPushButton" name="playParticleButton"><property name="text"><string>Lire</string></property></widget></item>
+     <item><widget class="QPushButton" name="burstParticleButton"><property name="text"><string>Burst</string></property></widget></item>
+     <item><widget class="QPushButton" name="stopParticleButton"><property name="text"><string>Stop / vider</string></property></widget></item>
+     <item><widget class="QPushButton" name="removeParticleEmitterButton"><property name="text"><string>Supprimer émetteur</string></property></widget></item>
+     <item><widget class="QLabel" name="particleStatsLabel"><property name="text"><string>0 émetteur · 0 particule</string></property></widget></item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QSplitter" name="particleSplitter">
+     <property name="orientation"><enum>Qt::Horizontal</enum></property>
+     <widget class="QWidget" name="particlePreviewHost" native="true"/>
+     <widget class="QWidget" name="particleInspector">
+      <property name="minimumSize"><size><width>330</width><height>0</height></size></property>
+      <property name="maximumSize"><size><width>420</width><height>16777215</height></size></property>
+      <layout class="QVBoxLayout" name="particleInspectorLayout">
+       <item><widget class="QListWidget" name="particleEmitterList"/></item>
+       <item><widget class="QLabel" name="particleEmitterTitle"><property name="text"><string>Émetteur</string></property><property name="styleSheet"><string notr="true">font-size: 18px; font-weight: 700;</string></property></widget></item>
+       <item>
+        <layout class="QFormLayout" name="particlePropertiesLayout">
+         <item row="0" column="0"><widget class="QLabel" name="particleShapeLabel"><property name="text"><string>Forme particule</string></property></widget></item>
+         <item row="0" column="1"><widget class="QComboBox" name="particleShapeComboBox"><item><property name="text"><string>Cercle</string></property></item><item><property name="text"><string>Rectangle</string></property></item><item><property name="text"><string>Ligne</string></property></item><item><property name="text"><string>Triangle</string></property></item><item><property name="text"><string>Étoile</string></property></item><item><property name="text"><string>Sprite</string></property></item><item><property name="text"><string>Cœur</string></property></item></widget></item>
+         <item row="1" column="0"><widget class="QLabel" name="particleEmitterShapeLabel"><property name="text"><string>Forme émetteur</string></property></widget></item>
+         <item row="1" column="1"><widget class="QComboBox" name="particleEmitterShapeComboBox"><item><property name="text"><string>Point</string></property></item><item><property name="text"><string>Cercle</string></property></item><item><property name="text"><string>Rectangle</string></property></item><item><property name="text"><string>Ligne</string></property></item><item><property name="text"><string>Anneau</string></property></item><item><property name="text"><string>Cône</string></property></item><item><property name="text"><string>Burst</string></property></item></widget></item>
+         <item row="2" column="0"><widget class="QLabel" name="particleRateLabel"><property name="text"><string>Émission (part/s)</string></property></widget></item>
+         <item row="2" column="1"><widget class="QDoubleSpinBox" name="particleRateSpinBox"><property name="maximum"><double>10000.000000000000000</double></property><property name="value"><double>30.000000000000000</double></property></widget></item>
+         <item row="3" column="0"><widget class="QLabel" name="particleMaxLabel"><property name="text"><string>Max particules</string></property></widget></item>
+         <item row="3" column="1"><widget class="QSpinBox" name="particleMaxSpinBox"><property name="minimum"><number>1</number></property><property name="maximum"><number>100000</number></property><property name="value"><number>200</number></property></widget></item>
+         <item row="4" column="0"><widget class="QLabel" name="particleBurstLabel"><property name="text"><string>Nombre burst</string></property></widget></item>
+         <item row="4" column="1"><widget class="QSpinBox" name="particleBurstSpinBox"><property name="maximum"><number>100000</number></property></widget></item>
+         <item row="5" column="0"><widget class="QLabel" name="particleSizeStartLabel"><property name="text"><string>Taille début / fin</string></property></widget></item>
+         <item row="5" column="1">
+          <layout class="QHBoxLayout" name="particleSizeLayout">
+           <item><widget class="QDoubleSpinBox" name="particleStartSizeSpinBox"><property name="maximum"><double>1000.0</double></property><property name="value"><double>5.0</double></property></widget></item>
+           <item><widget class="QDoubleSpinBox" name="particleEndSizeSpinBox"><property name="maximum"><double>1000.0</double></property></widget></item>
+          </layout>
+         </item>
+         <item row="11" column="0"><widget class="QLabel" name="particleSizeRangeLabel"><property name="text"><string>Taille aléatoire min/max</string></property></widget></item>
+         <item row="11" column="1">
+          <layout class="QHBoxLayout" name="particleSizeRangeLayout">
+           <item><widget class="QDoubleSpinBox" name="particleMinSizeSpinBox"><property name="maximum"><double>1000.0</double></property><property name="value"><double>2.0</double></property></widget></item>
+           <item><widget class="QDoubleSpinBox" name="particleMaxSizeSpinBox"><property name="maximum"><double>1000.0</double></property><property name="value"><double>8.0</double></property></widget></item>
+           <item><widget class="QCheckBox" name="particleSizeRandomCheckBox"><property name="text"><string>Aléatoire</string></property></widget></item>
+          </layout>
+         </item>
+         <item row="6" column="0"><widget class="QLabel" name="particleLifetimeLabel"><property name="text"><string>Durée de vie min/max</string></property></widget></item>
+         <item row="6" column="1">
+          <layout class="QHBoxLayout" name="particleLifetimeLayout">
+           <item><widget class="QDoubleSpinBox" name="particleLifetimeMinSpinBox"><property name="minimum"><double>0.01</double></property><property name="maximum"><double>1000.0</double></property><property name="value"><double>1.0</double></property></widget></item>
+           <item><widget class="QDoubleSpinBox" name="particleLifetimeMaxSpinBox"><property name="minimum"><double>0.01</double></property><property name="maximum"><double>1000.0</double></property><property name="value"><double>2.0</double></property></widget></item>
+          </layout>
+         </item>
+         <item row="7" column="0"><widget class="QLabel" name="particleSpeedLabel"><property name="text"><string>Vitesse min/max</string></property></widget></item>
+         <item row="7" column="1">
+          <layout class="QHBoxLayout" name="particleSpeedLayout">
+           <item><widget class="QDoubleSpinBox" name="particleSpeedMinSpinBox"><property name="maximum"><double>10000.0</double></property><property name="value"><double>50.0</double></property></widget></item>
+           <item><widget class="QDoubleSpinBox" name="particleSpeedMaxSpinBox"><property name="maximum"><double>10000.0</double></property><property name="value"><double>150.0</double></property></widget></item>
+          </layout>
+         </item>
+         <item row="8" column="0"><widget class="QLabel" name="particleGravityLabel"><property name="text"><string>Gravité</string></property></widget></item>
+         <item row="8" column="1"><widget class="QDoubleSpinBox" name="particleGravitySpinBox"><property name="minimum"><double>-10000.0</double></property><property name="maximum"><double>10000.0</double></property><property name="value"><double>100.0</double></property></widget></item>
+         <item row="9" column="0"><widget class="QLabel" name="particleSpreadLabel"><property name="text"><string>Étalement (°)</string></property></widget></item>
+         <item row="9" column="1"><widget class="QDoubleSpinBox" name="particleSpreadSpinBox"><property name="maximum"><double>360.0</double></property><property name="value"><double>45.0</double></property></widget></item>
+         <item row="10" column="0"><widget class="QLabel" name="particleGlowLabel"><property name="text"><string>Rendu</string></property></widget></item>
+         <item row="10" column="1">
+          <layout class="QHBoxLayout" name="particleRenderLayout">
+           <item><widget class="QCheckBox" name="particleGlowCheckBox"><property name="text"><string>Glow</string></property></widget></item>
+           <item><widget class="QCheckBox" name="particleTrailCheckBox"><property name="text"><string>Traînée</string></property></widget></item>
+           <item><widget class="QCheckBox" name="particleFadeCheckBox"><property name="text"><string>Fade</string></property><property name="checked"><bool>true</bool></property></widget></item>
+          </layout>
+         </item>
+         <item row="12" column="0"><widget class="QLabel" name="particleMotionLabel"><property name="text"><string>Drag / turbulence</string></property></widget></item>
+         <item row="12" column="1">
+          <layout class="QHBoxLayout" name="particleMotionLayout">
+           <item><widget class="QDoubleSpinBox" name="particleDragSpinBox"><property name="minimum"><double>0.0</double></property><property name="maximum"><double>1.0</double></property><property name="singleStep"><double>0.01</double></property><property name="value"><double>0.98</double></property></widget></item>
+           <item><widget class="QDoubleSpinBox" name="particleTurbulenceSpinBox"><property name="minimum"><double>0.0</double></property><property name="maximum"><double>10000.0</double></property></widget></item>
+          </layout>
+         </item>
+         <item row="13" column="0"><widget class="QLabel" name="particleRotationLabel"><property name="text"><string>Rotation min/max (°/s)</string></property></widget></item>
+         <item row="13" column="1">
+          <layout class="QHBoxLayout" name="particleRotationLayout">
+           <item><widget class="QCheckBox" name="particleRotateCheckBox"><property name="text"><string>Activer</string></property></widget></item>
+           <item><widget class="QDoubleSpinBox" name="particleRotationMinSpinBox"><property name="minimum"><double>-10000.0</double></property><property name="maximum"><double>10000.0</double></property><property name="value"><double>-90.0</double></property></widget></item>
+           <item><widget class="QDoubleSpinBox" name="particleRotationMaxSpinBox"><property name="minimum"><double>-10000.0</double></property><property name="maximum"><double>10000.0</double></property><property name="value"><double>90.0</double></property></widget></item>
+          </layout>
+         </item>
+         <item row="14" column="0"><widget class="QLabel" name="particleDirectionOptionsLabel"><property name="text"><string>Direction</string></property></widget></item>
+         <item row="14" column="1">
+          <layout class="QHBoxLayout" name="particleDirectionOptionsLayout">
+           <item><widget class="QCheckBox" name="particleRadialDirectionCheckBox"><property name="text"><string>Radiale</string></property></widget></item>
+           <item><widget class="QCheckBox" name="particleAlignDirectionCheckBox"><property name="text"><string>Aligner forme</string></property></widget></item>
+          </layout>
+         </item>
+         <item row="15" column="0"><widget class="QLabel" name="particleColorsLabel"><property name="text"><string>Couleurs début / fin</string></property></widget></item>
+         <item row="15" column="1">
+          <layout class="QHBoxLayout" name="particleColorsLayout">
+           <item><widget class="QPushButton" name="particleStartColorButton"><property name="text"><string>Début</string></property></widget></item>
+           <item><widget class="QPushButton" name="particleEndColorButton"><property name="text"><string>Fin</string></property></widget></item>
+           <item><widget class="QCheckBox" name="particleColorRandomCheckBox"><property name="text"><string>Aléatoire</string></property></widget></item>
+          </layout>
+         </item>
+         <item row="16" column="0"><widget class="QLabel" name="particleEmitterGeometryLabel"><property name="text"><string>Rayon / anneau</string></property></widget></item>
+         <item row="16" column="1">
+          <layout class="QHBoxLayout" name="particleEmitterGeometryLayout">
+           <item><widget class="QDoubleSpinBox" name="particleEmitterRadiusSpinBox"><property name="maximum"><double>10000.0</double></property><property name="value"><double>50.0</double></property></widget></item>
+           <item><widget class="QDoubleSpinBox" name="particleEmitterRingSpinBox"><property name="maximum"><double>10000.0</double></property><property name="value"><double>10.0</double></property></widget></item>
+          </layout>
+         </item>
+         <item row="17" column="0"><widget class="QLabel" name="particleEmitterSizeLabel"><property name="text"><string>Émetteur L / H / cône</string></property></widget></item>
+         <item row="17" column="1">
+          <layout class="QHBoxLayout" name="particleEmitterSizeLayout">
+           <item><widget class="QDoubleSpinBox" name="particleEmitterWidthSpinBox"><property name="maximum"><double>10000.0</double></property><property name="value"><double>100.0</double></property></widget></item>
+           <item><widget class="QDoubleSpinBox" name="particleEmitterHeightSpinBox"><property name="maximum"><double>10000.0</double></property><property name="value"><double>100.0</double></property></widget></item>
+           <item><widget class="QDoubleSpinBox" name="particleEmitterConeSpinBox"><property name="maximum"><double>360.0</double></property><property name="value"><double>90.0</double></property></widget></item>
+          </layout>
+         </item>
+        </layout>
+       </item>
+       <item><widget class="QLabel" name="particleStatusLabel"><property name="text"><string>Les modifications sont appliquées à ParticleSystem.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+      </layout>
+     </widget>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

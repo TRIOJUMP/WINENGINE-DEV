@@ -2,7 +2,9 @@
 #include "../editors/AnimEditor.hpp"
 #include "../editors/FightingCharacterWorkspace.hpp"
 #include "../editors/TiledMapWorkspace.hpp"
+#include "../editors/WinToolsHistory.hpp"
 #include "../editors/WinToolsNavigation.hpp"
+#include "../editors/WinToolsViewportGrid.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -152,6 +154,39 @@ void testAssembly() {
     CHECK(assembly.usage().back() == 0);
     CHECK(assembly.unusedReasons().size() == 1);
 
+    // Édition manuelle : ajout, déplacement, aimantation porte, rotation, duplication, ordre Z, sauvegarde/chargement et suppression.
+    assembly.clearTemplates();
+    CHECK(assembly.addTemplate(folder / "salle.tmx", &error));
+    const int r0 = assembly.addManualRoom(0, {0.f, 0.f}, &error);
+    const int r1 = assembly.addManualRoom(0, {530.f, 10.f}, &error);
+    CHECK(r0 == 0 && r1 == 1);
+    CHECK(assembly.layout().rooms.size() == 2);
+    CHECK(assembly.snapRoomToNearestDoor(1, 64.f));
+    CHECK(std::abs(assembly.layout().rooms[1].position.x - 512.f) < 0.5f);
+    CHECK(std::abs(assembly.layout().rooms[1].position.y - 0.f) < 0.5f);
+    assembly.recomputeLinks(4.f);
+    CHECK(assembly.rebuildRooms(&error));
+    CHECK(assembly.hasResult());
+    assembly.moveRoom(1, {1024.f, 64.f});
+    CHECK(std::abs(assembly.layout().rooms[1].position.x - 1024.f) < 0.5f);
+    CHECK(assembly.rotateRoom(1, 90, &error));
+    CHECK(assembly.layout().rooms[1].rotation == 90);
+    CHECK(assembly.roomAt({100.f, 100.f}) == 0);
+    const int dup = assembly.duplicateRoom(0, &error);
+    CHECK(dup == 2 && assembly.layout().rooms.size() == 3);
+    CHECK(assembly.moveRoomLayer(2, -1) == 1);
+    const fs::path layoutPath = folder / "test.wtlayout.json";
+    CHECK(assembly.saveLayout(layoutPath, &error));
+    RoomAssembly reloaded;
+    CHECK(reloaded.loadLayout(layoutPath, &error));
+    CHECK(reloaded.layout().rooms.size() == 3);
+    CHECK(assembly.placeAllTemplatesSideBySide(32.f, &error) == 1);
+    CHECK(assembly.layout().rooms.size() == 4);
+    assembly.removeRoom(0);
+    CHECK(assembly.layout().rooms.size() == 3);
+    assembly.clearRooms();
+    CHECK(!assembly.hasResult());
+
     assembly.clearTemplates();
     CHECK(!assembly.hasResult());
     CHECK(assembly.templates().empty());
@@ -160,12 +195,36 @@ void testAssembly() {
     fs::remove_all(folder, ignored);
 }
 
+void testLabeledHistory() {
+    LabeledHistory<int> history;
+    CHECK(!history.canUndo() && !history.canRedo());
+    history.push(1, "Un");
+    history.push(2, "Deux");
+    history.push(3, "Trois");
+    CHECK(history.canUndo() && !history.canRedo());
+    CHECK(history.undoEntries().size() == 3);
+    int out = 0;
+    CHECK(history.undo(4, out) && out == 3);
+    CHECK(history.canRedo() && history.redoEntries().size() == 1);
+    CHECK(history.jumpToUndo(0, out, out) && out == 1);
+    CHECK(history.redoEntries().size() == 3);
+    CHECK(history.jumpToRedo(2, out, out) && out == 4);
+    history.clear();
+    CHECK(!history.canUndo() && !history.canRedo());
+}
+
 void testEditingHelpers() {
     const sf::FloatRect box{{10.f, 20.f}, {40.f, 30.f}};
     const auto topLeft = detail::resizeRectByCorner(box, 0, {-5.f, -5.f});
     CHECK(approxEqual(topLeft.position, {5.f, 15.f}) && approxEqual(topLeft.size, {45.f, 35.f}));
     const auto bottomRight = detail::resizeRectByCorner(box, 2, {-500.f, -500.f});
     CHECK(approxEqual(bottomRight.position, {10.f, 20.f}) && approxEqual(bottomRight.size, {4.f, 4.f}));
+    const auto snapped = detail::resizeRectByCorner({{0.f, 0.f}, {32.f, 32.f}}, 2, {11.f, -7.f}, 16.f);
+    CHECK(approxEqual(snapped.size, {48.f, 32.f}));
+
+    CHECK(std::abs(snapFloatToGrid(19.f, true, 16.f) - 16.f) < 0.01f);
+    CHECK(std::abs(snapFloatToGrid(19.f, false, 16.f) - 19.f) < 0.01f);
+    CHECK(approxEqual(snapVectorToGrid({13.f, -21.f}, true, 8.f), {16.f, -24.f}));
 
     win::AnimClip clip;
     win::AnimFrame tall; tall.w = 40; tall.h = 80;
@@ -190,6 +249,7 @@ void testEditingHelpers() {
     CHECK(classifyDroppedFile("x.anim.json") == DroppedFileKind::Animation);
     CHECK(classifyDroppedFile("x.fighter.json") == DroppedFileKind::Fighter);
     CHECK(classifyDroppedFile("x.wtentity.json") == DroppedFileKind::Entity);
+    CHECK(classifyDroppedFile("x.wtdata.json") == DroppedFileKind::DataStudio);
     CHECK(classifyDroppedFile("x.ogg") == DroppedFileKind::Audio);
     CHECK(classifyDroppedFile("x.json") == DroppedFileKind::Unknown);
 }
@@ -229,6 +289,7 @@ int main() {
     testAutoPreview();
     testOnionSkin();
     testAssembly();
+    testLabeledHistory();
     if (g_failures == 0) std::puts("WinToolsViewportTests : OK");
     return g_failures == 0 ? 0 : 1;
 }

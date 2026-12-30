@@ -3,6 +3,7 @@
 #include "win/Animation/AnimFormat.hpp"
 #include "win/Animation/AnimationSystem.hpp"
 #include "win/Tools/WinToolsAssets.hpp"
+#include "WinToolsHistory.hpp"
 
 #include <SFML/Graphics.hpp>
 
@@ -317,6 +318,12 @@ public:
     bool requiresSaveAs() const noexcept { return m_requiresSaveAs; }
     const std::filesystem::path& getClipPath() const noexcept { return m_clipPath; }
     void resetView() { resetWorkspaceView(); }
+    void undo();
+    void redo();
+    void clearHistory() { m_history.clear(); }
+    void jumpToUndo(std::size_t idx);
+    void jumpToRedo(std::size_t idx);
+    WorkspaceHistoryView historyView() const { return m_history.makeView("Animation"); }
     void handleEvent(const sf::Event& event);
     void update(float dt);
     void renderPreview(sf::RenderWindow& window);
@@ -337,6 +344,14 @@ private:
         int selectedBox = -1;
         int fpsPreset = 0;
         int customFps = 12;
+    };
+
+    struct LoadedImageAsset {
+        std::string name;
+        std::filesystem::path path;
+        sf::Image image;
+        std::shared_ptr<sf::Texture> texture;
+        bool composed = false;
     };
 
     static constexpr const char* PreviewAnimationName = "WinTools.AnimEditor";
@@ -375,6 +390,25 @@ private:
     double m_cutterLastCost = 0.0;        // secondes
     bool m_cutterAutoSuspended = false;   // découpe trop lente : bouton manuel
 
+    // Multi-image gallery (keeps all loaded images without overwriting)
+    std::vector<LoadedImageAsset> m_imageGallery;
+    int m_activeImageIdx = -1;
+
+    // Multi-clip project support (keeps multiple clips synchronized with m_clip)
+    std::vector<win::AnimClip> m_clips;
+    int m_activeClipIdx = 0;
+    std::array<char, 128> m_newClipNameBuf{"clip_2"};
+
+    // Cutter independent pan/zoom camera
+    sf::Vector2f m_cutterPan{0.f, 0.f};
+    float m_cutterZoom = 1.f;
+    float m_cutterScale = 1.f;
+    sf::Vector2f m_cutterCenter{0.f, 0.f};
+    bool m_cutterPanning = false;
+    int m_cutterPanButton = -1;
+    sf::Vector2f m_cutterPanStartMouse{};
+    sf::Vector2f m_cutterPanStart{};
+
     // Onion skin (réglage d'affichage : hors document, hors Undo/Redo)
     bool m_onionEnabled = false;
     int m_onionBefore = 1;
@@ -384,6 +418,16 @@ private:
 
     std::string cutterSignature() const;
     void updateCutterAutoPreview();
+    void resetCutterView();
+    int registerImageInGallery(const std::filesystem::path& path,
+                               const sf::Image& image,
+                               std::shared_ptr<sf::Texture> texture,
+                               bool composed = false);
+    bool activateGalleryImage(int index, bool openInCutter = false);
+    void syncActiveClipToList();
+    void switchProjectClip(int index);
+    void addProjectClip(const std::string& name, bool duplicateCurrent);
+    void removeProjectClip(int index);
 
     // Automatic multi-palette state
     std::vector<win::tools::PaletteAsset> m_palettes;
@@ -418,7 +462,7 @@ private:
     EditorSnapshot m_dragStartSnapshot;
     std::optional<EditorSnapshot> m_historyTransaction;
     bool m_historyTransactionModified = false;
-    detail::UndoRedoHistory<EditorSnapshot> m_history;
+    LabeledHistory<EditorSnapshot> m_history;
     bool m_hasClip = false;
     bool m_requiresSaveAs = false;
     bool m_dirty = false;
@@ -437,10 +481,8 @@ private:
     void applySnapshot(const EditorSnapshot& snapshot);
     void beginHistoryTransaction();
     void markHistoryTransactionChanged();
-    void finishHistoryTransaction();
-    void recordUndoBeforeChange();
-    void undo();
-    void redo();
+    void finishHistoryTransaction(const char* label = "Edition");
+    void recordUndoBeforeChange(const char* label = "Modification");
     void finishWorkspaceDrag();
     void updateWorkspaceInteraction();
 
@@ -451,6 +493,7 @@ private:
     void runCutterPreview();
     void applyCutterFrames();
     void renderFramesTab();
+    void renderGalleryTab();
     void renderCutterTab();
     void renderPalettesTab();
     void renderCutterSheetOverlay(sf::RenderWindow& window, const sf::FloatRect& canvas);

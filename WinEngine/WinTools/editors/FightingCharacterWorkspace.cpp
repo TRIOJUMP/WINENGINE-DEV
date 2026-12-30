@@ -8,6 +8,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <sstream>
 
@@ -32,6 +33,16 @@ constexpr const char* kDummyModeNames[] = {
 constexpr const char* kBoxListNames[] = {
     "Hitboxes", "Hurtboxes", "Pushboxes"
 };
+constexpr const char* kHitboxTypeNames[] = {
+    "Hurtbox", "Hitbox", "Pushbox", "Grabbox", "Clashbox", "Guardbox", "Throwbox", "Custom"
+};
+constexpr int kHitboxTypeCount = 8;
+
+const char* hitboxTypeName(win::Fighting::HitboxType type) {
+    const int idx = static_cast<int>(type);
+    if (idx >= 0 && idx < kHitboxTypeCount) return kHitboxTypeNames[idx];
+    return "Custom";
+}
 
 struct PropFlag {
     const char* label;
@@ -50,7 +61,11 @@ constexpr PropFlag kMoveProperties[] = {
     {"GroundBounce", win::Fighting::MoveProperty::GroundBounce},
     {"Launcher", win::Fighting::MoveProperty::Launcher},
     {"Sweep", win::Fighting::MoveProperty::Sweep},
-    {"Cancelable", win::Fighting::MoveProperty::Cancelable}
+    {"Cancelable", win::Fighting::MoveProperty::Cancelable},
+    {"Custom1", win::Fighting::MoveProperty::Custom1},
+    {"Custom2", win::Fighting::MoveProperty::Custom2},
+    {"Custom3", win::Fighting::MoveProperty::Custom3},
+    {"Custom4", win::Fighting::MoveProperty::Custom4}
 };
 
 template <std::size_t N>
@@ -103,6 +118,53 @@ bool comboFromIds(const char* label, std::string& current,
     return changed;
 }
 
+bool comboOrTextField(const char* label, std::string& current,
+                      const std::vector<std::string>& ids,
+                      const char* hint) {
+    bool changed = false;
+    ImGui::PushID(label);
+    std::array<char, 128> buf{};
+    copyBuf(buf, current);
+    ImGui::SetNextItemWidth(160.f);
+    if (ImGui::InputTextWithHint("##txt", hint, buf.data(), buf.size())) {
+        current = buf.data();
+        changed = true;
+    }
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(28.f);
+    if (ImGui::BeginCombo("##pick", "", ImGuiComboFlags_NoPreview)) {
+        if (ImGui::Selectable("(aucun)", current.empty())) {
+            current.clear();
+            changed = true;
+        }
+        for (const auto& id : ids) {
+            const bool selected = (current == id);
+            if (ImGui::Selectable(id.c_str(), selected)) {
+                current = id;
+                changed = true;
+            }
+            if (selected) ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::SameLine();
+    ImGui::TextUnformatted(label);
+    ImGui::PopID();
+    return changed;
+}
+
+sf::Color brighten(sf::Color c, int delta) {
+    auto clampCh = [](int v) -> std::uint8_t {
+        return static_cast<std::uint8_t>(std::clamp(v, 0, 255));
+    };
+    return sf::Color(clampCh(c.r + delta), clampCh(c.g + delta), clampCh(c.b + delta), c.a);
+}
+
+bool isOffensiveOrSpecialBox(win::Fighting::HitboxType type) {
+    return type != win::Fighting::HitboxType::Hurtbox &&
+           type != win::Fighting::HitboxType::Pushbox;
+}
+
 const char* fighterStateName(win::Fighting::FighterState state) {
     switch (state) {
     case win::Fighting::FighterState::Idle: return "Idle";
@@ -124,15 +186,16 @@ const char* fighterStateName(win::Fighting::FighterState state) {
 
 sf::Color boxColor(win::Fighting::HitboxType type) {
     switch (type) {
-    case win::Fighting::HitboxType::Hitbox: return sf::Color(255, 86, 76, 230);
-    case win::Fighting::HitboxType::Hurtbox: return sf::Color(70, 210, 145, 220);
-    case win::Fighting::HitboxType::Pushbox: return sf::Color(75, 165, 255, 215);
-    case win::Fighting::HitboxType::Grabbox:
-    case win::Fighting::HitboxType::Throwbox: return sf::Color(255, 195, 70, 225);
-    case win::Fighting::HitboxType::Clashbox:
-    case win::Fighting::HitboxType::Guardbox: return sf::Color(185, 115, 255, 225);
-    default: return sf::Color(220, 220, 230, 220);
+    case win::Fighting::HitboxType::Hitbox:   return sf::Color(244, 67, 84, 235);   // Crimson
+    case win::Fighting::HitboxType::Hurtbox:  return sf::Color(46, 204, 145, 225);  // Emerald
+    case win::Fighting::HitboxType::Pushbox:  return sf::Color(79, 156, 249, 220);  // Slate sky
+    case win::Fighting::HitboxType::Grabbox:  return sf::Color(245, 166, 35, 230);  // Warm amber
+    case win::Fighting::HitboxType::Throwbox: return sf::Color(255, 128, 64, 230);  // Burnt orange
+    case win::Fighting::HitboxType::Clashbox: return sf::Color(40, 210, 230, 230);  // Electric cyan
+    case win::Fighting::HitboxType::Guardbox: return sf::Color(168, 120, 250, 230); // Soft violet
+    case win::Fighting::HitboxType::Custom:   return sf::Color(176, 196, 214, 225); // Silver-teal
     }
+    return sf::Color(176, 196, 214, 225);
 }
 
 void drawFighterSilhouette(sf::RenderWindow& window,
@@ -244,6 +307,7 @@ void FightingCharacterWorkspace::newCharacter() {
     syncCharacterBuffers();
     syncMoveBuffers();
     syncMotionBuffers();
+    m_history.clear();
     m_status = "Nouveau FightingCharacter vierge. Ajoutez vos coups ou utilisez '+ Pack exemple'.";
 }
 
@@ -636,7 +700,134 @@ void FightingCharacterWorkspace::enterLiveTest() {
 
     m_liveManager.startGame(99, 0.f);
     m_liveManager.startRound();
+    m_liveSyncDirty = false;
     m_status = "Mode Test Live lancé sur WinEngine FightingGameManager.";
+}
+
+void FightingCharacterWorkspace::syncLiveCharacter(bool resetPositions) {
+    if (!m_liveMode) return;
+    const sf::Vector2f p1Pos = (!resetPositions && m_liveP1 && m_liveP1->getEntity())
+        ? m_liveP1Entity.getPosition() : sf::Vector2f{-120.f, kGroundY};
+    const sf::Vector2f p2Pos = (!resetPositions && m_liveP2 && m_liveP2->getEntity())
+        ? m_liveP2Entity.getPosition() : sf::Vector2f{120.f, kGroundY};
+
+    if (m_liveP1) m_liveManager.removeFighter(m_liveP1);
+    if (m_liveP2) m_liveManager.removeFighter(m_liveP2);
+    m_liveP1 = nullptr;
+    m_liveP2 = nullptr;
+
+    m_liveManager.setStageBounds(kStageLeft, kStageRight);
+    m_liveManager.setSpawnPoints({-120.f, kGroundY}, {120.f, kGroundY});
+
+    auto p1Data = m_character;
+    if (p1Data.id.empty()) p1Data.id = "live_p1";
+    auto p2Data = p1Data;
+    p2Data.id = p1Data.id + "_dummy";
+
+    m_liveManager.registerCharacter(p1Data);
+    m_liveManager.registerCharacter(p2Data);
+
+    m_liveP1 = m_liveManager.createFighter(p1Data.id, m_liveP1Entity);
+    m_liveP2 = m_liveManager.createFighter(p2Data.id, m_liveP2Entity);
+
+    if (m_liveP1) {
+        m_liveP1->setGroundY(kGroundY);
+        m_liveP1Entity.setPosition({p1Pos.x, kGroundY});
+        if (m_audioManager) m_liveP1->setAudioManager(*m_audioManager);
+        if (m_particles) m_liveP1->setParticleSystem(m_particles->getSystem());
+        m_liveP1->setOnHitDealt([this](win::Fighting::FighterComponent&, const win::Fighting::HitResult& res) {
+            m_liveLastDamage = res.damage;
+            m_liveLastHitstun = res.stun;
+            m_liveLastBlockstun = res.blockStun;
+            m_liveLastEvent = res.blocked
+                ? ("BLOQUÉ : " + res.moveId + "  (chip " + std::to_string(res.damage) + ", bStun " + std::to_string(res.blockStun) + "f)")
+                : ("TOUCHÉ : " + res.moveId + (res.counter ? " [COUNTER]" : "") +
+                   "  (dmg " + std::to_string(res.damage) + ", hStun " + std::to_string(res.stun) + "f)");
+            if (m_particles && !res.hitEffect.empty()) {
+                m_particles->triggerEffect(res.hitEffect, m_liveP2Entity.getPosition() + sf::Vector2f{0.f, -50.f});
+            }
+        });
+    }
+    if (m_liveP2) {
+        m_liveP2->setGroundY(kGroundY);
+        m_liveP2Entity.setPosition({p2Pos.x, kGroundY});
+        if (m_audioManager) m_liveP2->setAudioManager(*m_audioManager);
+        if (m_particles) m_liveP2->setParticleSystem(m_particles->getSystem());
+    }
+    m_liveSyncDirty = false;
+    m_liveLastEvent = "Combattant synchronisé avec vos dernières modifications.";
+    m_status = "Test Live actualisé.";
+}
+
+FightingCharacterWorkspace::Snapshot FightingCharacterWorkspace::captureSnapshot() const {
+    return {m_character, m_selectedMoveId, m_selectedBoxList, m_selectedBoxIndex, m_currentFrame};
+}
+
+void FightingCharacterWorkspace::applySnapshot(const Snapshot& snap) {
+    m_character = snap.character;
+    rebuildMoveOrder();
+    m_selectedMoveId = (m_character.moves.count(snap.selectedMoveId) > 0)
+        ? snap.selectedMoveId
+        : (m_moveOrder.empty() ? std::string{} : m_moveOrder.front());
+    m_selectedBoxList = snap.selectedBoxList;
+    m_selectedBoxIndex = snap.selectedBoxIndex;
+    m_currentFrame = std::max(0, snap.currentFrame);
+    m_dirty = true;
+    m_liveSyncDirty = m_liveMode;
+    syncCharacterBuffers();
+    syncMoveBuffers();
+    syncMotionBuffers();
+    if (m_liveMode) syncLiveCharacter(false);
+}
+
+void FightingCharacterWorkspace::pushHistory(const char* label) {
+    m_history.push(captureSnapshot(), label ? label : "Modification combattant");
+    m_liveSyncDirty = m_liveMode;
+}
+
+void FightingCharacterWorkspace::undo() {
+    Snapshot restored;
+    if (m_history.undo(captureSnapshot(), restored)) {
+        applySnapshot(restored);
+        m_status = "Action combattant annulée.";
+    }
+}
+
+void FightingCharacterWorkspace::redo() {
+    Snapshot restored;
+    if (m_history.redo(captureSnapshot(), restored)) {
+        applySnapshot(restored);
+        m_status = "Action combattant rétablie.";
+    }
+}
+
+void FightingCharacterWorkspace::jumpToUndo(std::size_t idx) {
+    Snapshot restored;
+    if (m_history.jumpToUndo(idx, captureSnapshot(), restored)) {
+        applySnapshot(restored);
+        m_status = "Retour à l'étape combattant sélectionnée.";
+    }
+}
+
+void FightingCharacterWorkspace::jumpToRedo(std::size_t idx) {
+    Snapshot restored;
+    if (m_history.jumpToRedo(idx, captureSnapshot(), restored)) {
+        applySnapshot(restored);
+        m_status = "Étape combattant rétablie.";
+    }
+}
+
+void FightingCharacterWorkspace::deleteSelectedBox() {
+    auto* move = selectedMove();
+    if (!move) return;
+    auto* vec = activeBoxVector(*move);
+    if (!vec || m_selectedBoxIndex < 0 || m_selectedBoxIndex >= static_cast<int>(vec->size())) return;
+    pushHistory("Suppression box");
+    vec->erase(vec->begin() + m_selectedBoxIndex);
+    m_selectedBoxIndex = vec->empty() ? -1 : std::min(m_selectedBoxIndex, static_cast<int>(vec->size()) - 1);
+    m_dirty = true;
+    m_liveSyncDirty = m_liveMode;
+    m_status = "Box supprimée.";
 }
 
 void FightingCharacterWorkspace::exitLiveTest() {
@@ -701,7 +892,7 @@ void FightingCharacterWorkspace::handleEvent(const sf::Event& event, const sf::R
 
     if (m_liveMode) {
         if (const auto* key = event.getIf<sf::Event::KeyPressed>()) {
-            if (ImGui::GetIO().WantCaptureKeyboard) return;
+            if (ImGui::GetIO().WantTextInput) return;
             if (key->code == sf::Keyboard::Key::Left || key->code == sf::Keyboard::Key::A || key->code == sf::Keyboard::Key::Q)
                 m_liveKeyLeft = true;
             else if (key->code == sf::Keyboard::Key::Right || key->code == sf::Keyboard::Key::D)
@@ -737,8 +928,13 @@ void FightingCharacterWorkspace::handleEvent(const sf::Event& event, const sf::R
 
     // Editor viewport mouse interaction (drag/resize boxes + pan + zoom)
     if (const auto* key = event.getIf<sf::Event::KeyPressed>()) {
-        if (!ImGui::GetIO().WantCaptureKeyboard) {
+        if (!ImGui::GetIO().WantTextInput) {
             if (key->code == sf::Keyboard::Key::Space) { m_spaceHeld = true; m_spaceUsed = false; }
+            else if (key->code == sf::Keyboard::Key::Home) { resetEditorView(); }
+            else if (key->code == sf::Keyboard::Key::Delete ||
+                     key->code == sf::Keyboard::Key::Backspace) {
+                deleteSelectedBox();
+            }
             else if (key->code == sf::Keyboard::Key::Comma && m_currentFrame > 0) --m_currentFrame;
             else if (key->code == sf::Keyboard::Key::Period) {
                 if (auto* m = selectedMove()) {
@@ -758,7 +954,10 @@ void FightingCharacterWorkspace::handleEvent(const sf::Event& event, const sf::R
         if (!ImGui::GetIO().WantCaptureMouse &&
             m_lastCanvasBounds.contains({static_cast<float>(wheel->position.x),
                                          static_cast<float>(wheel->position.y)})) {
+            const sf::Vector2f worldBefore = screenToWorld(wheel->position, m_lastCanvasBounds);
             m_zoom = std::clamp(m_zoom * std::pow(1.15f, wheel->delta), 0.5f, 10.f);
+            const sf::Vector2f worldAfter = screenToWorld(wheel->position, m_lastCanvasBounds);
+            m_pan += (worldBefore - worldAfter);
         }
         return;
     }
@@ -766,7 +965,13 @@ void FightingCharacterWorkspace::handleEvent(const sf::Event& event, const sf::R
         if (released->button == sf::Mouse::Button::Middle ||
             released->button == sf::Mouse::Button::Right ||
             released->button == sf::Mouse::Button::Left) {
+            if ((m_dragMode == 2 || m_dragMode == 3) && m_dragChanged) {
+                m_history.push(m_dragStartSnapshot,
+                               m_dragMode == 3 ? "Redimensionnement box" : "Déplacement box");
+                m_liveSyncDirty = m_liveMode;
+            }
             m_dragMode = 0;
+            m_dragChanged = false;
         }
         return;
     }
@@ -794,6 +999,8 @@ void FightingCharacterWorkspace::handleEvent(const sf::Event& event, const sf::R
                 for (int handle = 0; handle < 4; ++handle) {
                     if (std::abs(world.x - corners[handle].x) <= reach &&
                         std::abs(world.y - corners[handle].y) <= reach) {
+                        m_dragStartSnapshot = captureSnapshot();
+                        m_dragChanged = false;
                         m_dragMode = 3;
                         m_resizeHandle = handle;
                         m_dragStartWorld = world;
@@ -804,21 +1011,26 @@ void FightingCharacterWorkspace::handleEvent(const sf::Event& event, const sf::R
                 }
                 const sf::FloatRect r(box->offset, box->bounds.size);
                 if (r.contains(world)) {
+                    m_dragStartSnapshot = captureSnapshot();
+                    m_dragChanged = false;
                     m_dragMode = 2;
                     m_dragStartWorld = world;
                     m_dragStartOffset = box->offset;
                     return;
                 }
             }
-            // Pick another box from current move
+            // Pick another box from current move (en ordre inverse = box au premier plan d'abord)
             if (auto* move = selectedMove()) {
                 const auto tryPick = [&](BoxListKind kind,
                                          const std::vector<win::Fighting::FighterCollider>& list) {
-                    for (std::size_t i = 0; i < list.size(); ++i) {
+                    for (std::size_t idx = list.size(); idx > 0; --idx) {
+                        const std::size_t i = idx - 1;
                         const sf::FloatRect r(list[i].offset, list[i].bounds.size);
                         if (r.contains(world)) {
                             m_selectedBoxList = kind;
                             m_selectedBoxIndex = static_cast<int>(i);
+                            m_dragStartSnapshot = captureSnapshot();
+                            m_dragChanged = false;
                             m_dragMode = 2;
                             m_dragStartWorld = world;
                             m_dragStartOffset = list[i].offset;
@@ -850,14 +1062,15 @@ void FightingCharacterWorkspace::handleEvent(const sf::Event& event, const sf::R
                 const sf::Vector2f world = screenToWorld(moved->position, m_lastCanvasBounds);
                 const sf::Vector2f delta = world - m_dragStartWorld;
                 if (m_dragMode == 2) {
-                    box->offset = {std::round(m_dragStartOffset.x + delta.x),
-                                   std::round(m_dragStartOffset.y + delta.y)};
+                    box->offset = snapVectorToGrid(m_dragStartOffset + delta, m_snapEnabled, m_gridStep);
                 } else {
+                    const float step = m_snapEnabled ? m_gridStep : 0.f;
                     const sf::FloatRect resized = detail::resizeRectByCorner(
-                        {m_dragStartOffset, m_dragStartSize}, m_resizeHandle, delta);
+                        {m_dragStartOffset, m_dragStartSize}, m_resizeHandle, delta, step);
                     box->offset = resized.position;
                     box->bounds.size = resized.size;
                 }
+                m_dragChanged = true;
                 m_dirty = true;
             }
         }
@@ -914,7 +1127,7 @@ void FightingCharacterWorkspace::renderEditorPreview(
     window.setView(view);
 
     if (m_showGrid) {
-        drawAdaptiveViewportGrid(window, view, canvas, 16.f, m_showOrigin);
+        drawAdaptiveViewportGrid(window, view, canvas, m_gridStep, m_showOrigin);
     } else {
         sf::RectangleShape bg(vs);
         bg.setPosition({vc.x - vs.x * 0.5f, vc.y - vs.y * 0.5f});
@@ -952,48 +1165,77 @@ void FightingCharacterWorkspace::renderEditorPreview(
         sp.setOrigin({fr.pivotX * fr.w, fr.pivotY * fr.h});
         sp.setPosition({0.f, 0.f});
         window.draw(sp);
-    } else {
+    } else if (m_showSilhouette) {
         drawFighterSilhouette(window, {0.f, 0.f}, true, false,
-                              sf::Color(70, 175, 235), "Editor");
+                              sf::Color(70, 175, 235, 115), "Guide");
     }
 
-    // Draw move boxes matching Fighting.cpp offset + size coordinates
+    // Draw move boxes matching Fighting.cpp offset + size coordinates (selected drawn last on top)
     if (const auto* move = selectedMove()) {
+        const auto drawOneBox = [&](const win::Fighting::FighterCollider& b, bool isSel) {
+            const bool activeNow = b.active && (m_currentFrame >= b.startFrame && m_currentFrame <= b.endFrame);
+            const sf::Color base = boxColor(b.type);
+            const sf::Color stroke = isSel
+                ? sf::Color(brighten(base, 55).r, brighten(base, 55).g, brighten(base, 55).b, activeNow ? 245 : 140)
+                : sf::Color(base.r, base.g, base.b, activeNow ? 200 : 52);
+            const sf::Color fill = activeNow
+                ? sf::Color(base.r, base.g, base.b, isSel ? 42 : 20)
+                : sf::Color(0, 0, 0, 0);
+
+            sf::RectangleShape rect(b.bounds.size);
+            rect.setPosition(b.offset);
+            rect.setFillColor(fill);
+            rect.setOutlineThickness((isSel ? 1.6f : (activeNow ? 1.2f : 1.0f)) / std::max(0.25f, m_zoom));
+            rect.setOutlineColor(stroke);
+            window.draw(rect);
+
+            if (isSel) {
+                const sf::Vector2f o = b.offset;
+                const sf::Vector2f e = o + b.bounds.size;
+                // Subtile croix centrale
+                const sf::Vector2f center = (o + e) * 0.5f;
+                const float dotR = 2.2f / std::max(0.25f, m_zoom);
+                sf::CircleShape dot(dotR);
+                dot.setOrigin({dotR, dotR});
+                dot.setPosition(center);
+                dot.setFillColor(sf::Color(255, 255, 255, 190));
+                dot.setOutlineColor(sf::Color(15, 20, 28, 220));
+                dot.setOutlineThickness(0.8f / std::max(0.25f, m_zoom));
+                window.draw(dot);
+
+                // 4 poignées fines (5 px écran) avec halo sombre pour un rendu précis et lisible
+                const float side = 5.f / std::max(0.25f, m_zoom);
+                const sf::Color handleFill = brighten(base, 70);
+                for (const sf::Vector2f corner : {o, sf::Vector2f{e.x, o.y}, e, sf::Vector2f{o.x, e.y}}) {
+                    sf::RectangleShape handle({side, side});
+                    handle.setOrigin({side * 0.5f, side * 0.5f});
+                    handle.setPosition(corner);
+                    handle.setFillColor(sf::Color(handleFill.r, handleFill.g, handleFill.b, 245));
+                    handle.setOutlineColor(sf::Color(15, 20, 28, 235));
+                    handle.setOutlineThickness(1.f / std::max(0.25f, m_zoom));
+                    window.draw(handle);
+                }
+            }
+        };
+
+        const win::Fighting::FighterCollider* deferredSel = nullptr;
         const auto drawList = [&](BoxListKind kind,
                                   const std::vector<win::Fighting::FighterCollider>& list) {
             for (std::size_t i = 0; i < list.size(); ++i) {
-                const auto& b = list[i];
-                const bool activeNow = (m_currentFrame >= b.startFrame && m_currentFrame <= b.endFrame);
                 const bool isSel = (m_selectedBoxList == kind && m_selectedBoxIndex == static_cast<int>(i));
-                sf::Color col = boxColor(b.type);
-                if (!activeNow) col.a = 60;
-                sf::RectangleShape rect(b.bounds.size);
-                rect.setPosition(b.offset);
-                rect.setFillColor(sf::Color(col.r, col.g, col.b, activeNow ? (isSel ? 75 : 42) : 12));
-                rect.setOutlineThickness((isSel ? 2.2f : 1.2f) / std::max(0.5f, m_zoom * 0.5f));
-                rect.setOutlineColor(isSel ? sf::Color::White : col);
-                window.draw(rect);
-
                 if (isSel) {
-                    // 4 poignées blanches bordées de la couleur de la box, taille fixe à l'écran.
-                    const float side = 8.f / m_zoom;
-                    const sf::Vector2f o = b.offset;
-                    const sf::Vector2f e = o + b.bounds.size;
-                    for (const sf::Vector2f corner : {o, sf::Vector2f{e.x, o.y}, e, sf::Vector2f{o.x, e.y}}) {
-                        sf::RectangleShape handle({side, side});
-                        handle.setOrigin({side * 0.5f, side * 0.5f});
-                        handle.setPosition(corner);
-                        handle.setFillColor(sf::Color::White);
-                        handle.setOutlineColor(col);
-                        handle.setOutlineThickness(1.f / m_zoom);
-                        window.draw(handle);
-                    }
+                    deferredSel = &list[i];
+                } else {
+                    drawOneBox(list[i], false);
                 }
             }
         };
         drawList(BoxListKind::Pushbox, move->pushboxes);
         drawList(BoxListKind::Hurtbox, move->hurtboxes);
         drawList(BoxListKind::Hitbox, move->hitboxes);
+        if (deferredSel) {
+            drawOneBox(*deferredSel, true);
+        }
     }
 
     window.setView(prev);
@@ -1021,18 +1263,21 @@ void FightingCharacterWorkspace::renderLivePreview(
 
     drawAdaptiveViewportGrid(window, view, canvas, 32.f, true);
 
-    // Stage floor & bounds
-    sf::RectangleShape floor({kStageRight - kStageLeft + 120.f, 12.f});
-    floor.setPosition({kStageLeft - 60.f, kGroundY});
+    // Stage floor & bounds (aligné avec le bas réel de la pushbox : y + m_liveGroundOffset)
+    const float visualFloorY = kGroundY + m_liveGroundOffset;
+    sf::RectangleShape floor({kStageRight - kStageLeft + 120.f, 14.f});
+    floor.setPosition({kStageLeft - 60.f, visualFloorY});
     floor.setFillColor(sf::Color(44, 58, 78));
+    floor.setOutlineThickness(1.5f);
+    floor.setOutlineColor(sf::Color(110, 165, 220, 180));
     window.draw(floor);
 
-    sf::RectangleShape wallL({4.f, 260.f});
-    wallL.setPosition({kStageLeft, -260.f});
+    sf::RectangleShape wallL({4.f, 280.f});
+    wallL.setPosition({kStageLeft, visualFloorY - 280.f});
     wallL.setFillColor(sf::Color(90, 120, 155, 160));
     window.draw(wallL);
-    sf::RectangleShape wallR({4.f, 260.f});
-    wallR.setPosition({kStageRight, -260.f});
+    sf::RectangleShape wallR({4.f, 280.f});
+    wallR.setPosition({kStageRight, visualFloorY - 280.f});
     wallR.setFillColor(sf::Color(90, 120, 155, 160));
     window.draw(wallR);
 
@@ -1041,7 +1286,10 @@ void FightingCharacterWorkspace::renderLivePreview(
         const auto pos = fc->getEntity()->getPosition();
         const bool right = fc->getFacing() == "right";
         const bool crouch = fc->getState() == win::Fighting::FighterState::Crouching;
-        drawFighterSilhouette(window, pos, right, crouch, col, fighterStateName(fc->getState()));
+        if (m_showSilhouette) {
+            drawFighterSilhouette(window, {pos.x, pos.y + m_liveGroundOffset}, right, crouch,
+                                  col, fighterStateName(fc->getState()));
+        }
 
         if (m_liveShowBoxes) {
             const auto push = fc->getPushbox();
@@ -1131,12 +1379,14 @@ void FightingCharacterWorkspace::renderUi() {
         if (ImGui::Button("+ Pack exemple")) loadStarterTemplate();
         ImGui::SameLine();
         ImGui::Text("  |  %s%s", m_character.displayName.c_str(), m_dirty ? " *" : "");
-        ImGui::SameLine(std::max(470.f, ds.x - 190.f));
+        ImGui::SameLine(std::max(470.f, ds.x - (m_liveMode ? 350.f : 190.f)));
         if (!m_liveMode) {
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.14f, 0.52f, 0.36f, 1.f));
             if (ImGui::Button("TEST LIVE (60 Hz)", ImVec2(170.f, 0.f))) enterLiveTest();
             ImGui::PopStyleColor();
         } else {
+            if (ImGui::Button("Actualiser (Sync)", ImVec2(148.f, 0.f))) syncLiveCharacter(false);
+            ImGui::SameLine();
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.66f, 0.24f, 0.22f, 1.f));
             if (ImGui::Button("QUITTER TEST LIVE", ImVec2(170.f, 0.f))) exitLiveTest();
             ImGui::PopStyleColor();
@@ -1247,8 +1497,14 @@ void FightingCharacterWorkspace::renderEditorPanels() {
         ImGui::Checkbox("Grille", &m_showGrid);
         ImGui::SameLine();
         ImGui::Checkbox("Axes", &m_showOrigin);
+        ImGui::Checkbox("Silhouette guide (masquable)", &m_showSilhouette);
+        drawSnapGridControls(m_snapEnabled, m_gridStep, "fight_snap");
         ImGui::Checkbox("Onion skin", &m_onionSkin);
-        ImGui::SliderFloat("Zoom", &m_zoom, 0.5f, 8.f, "%.1fx");
+        ImGui::SliderFloat("Zoom", &m_zoom, 0.5f, 10.f, "%.1fx");
+        if (ImGui::Button("Centrer (Home)", ImVec2(-1.f, 0.f))) {
+            resetEditorView();
+        }
+        ImGui::TextDisabled("%s", viewportNavigationHint());
         if (!m_status.empty()) {
             ImGui::Separator();
             ImGui::TextWrapped("%s", m_status.c_str());
@@ -1419,29 +1675,39 @@ void FightingCharacterWorkspace::renderFrameDataTab(win::Fighting::MoveData& mov
 }
 
 void FightingCharacterWorkspace::renderBoxList(win::Fighting::MoveData& move) {
+    const auto audioIds = m_audio ? m_audio->getIds() : std::vector<std::string>{};
+    const auto vfxIds = m_particles ? m_particles->getEmitterIds() : std::vector<std::string>{};
+
     int listIdx = static_cast<int>(m_selectedBoxList);
     if (ImGui::Combo("Type de liste", &listIdx, kBoxListNames, 3)) {
         m_selectedBoxList = static_cast<BoxListKind>(listIdx);
         m_selectedBoxIndex = -1;
+        if (m_selectedBoxList == BoxListKind::Hurtbox) m_newBoxTypeIdx = static_cast<int>(win::Fighting::HitboxType::Hurtbox);
+        else if (m_selectedBoxList == BoxListKind::Pushbox) m_newBoxTypeIdx = static_cast<int>(win::Fighting::HitboxType::Pushbox);
+        else m_newBoxTypeIdx = static_cast<int>(win::Fighting::HitboxType::Hitbox);
     }
     auto* vec = activeBoxVector(move);
     if (!vec) return;
 
+    ImGui::SetNextItemWidth(130.f);
+    ImGui::Combo("##newboxtype", &m_newBoxTypeIdx, kHitboxTypeNames, kHitboxTypeCount);
+    ImGui::SameLine();
     if (ImGui::Button("+ Ajouter Box")) {
+        pushHistory("Ajout box");
         win::Fighting::FighterCollider b;
-        b.id = "box_" + std::to_string(vec->size() + 1);
-        b.type = (m_selectedBoxList == BoxListKind::Hitbox)
-            ? win::Fighting::HitboxType::Hitbox
-            : (m_selectedBoxList == BoxListKind::Hurtbox)
-                ? win::Fighting::HitboxType::Hurtbox
-                : win::Fighting::HitboxType::Pushbox;
-        b.offset = (m_selectedBoxList == BoxListKind::Hitbox)
+        const auto newType = static_cast<win::Fighting::HitboxType>(
+            std::clamp(m_newBoxTypeIdx, 0, kHitboxTypeCount - 1));
+        b.id = std::string(hitboxTypeName(newType)) + "_" + std::to_string(vec->size() + 1);
+        b.type = newType;
+        b.active = true;
+        b.offset = isOffensiveOrSpecialBox(newType)
             ? sf::Vector2f{16.f, -64.f} : sf::Vector2f{-20.f, -80.f};
         b.bounds = sf::FloatRect({0.f, 0.f}, {42.f, 36.f});
-        b.startFrame = (m_selectedBoxList == BoxListKind::Hitbox) ? move.startupFrames : 0;
-        b.endFrame = (m_selectedBoxList == BoxListKind::Hitbox)
+        b.startFrame = isOffensiveOrSpecialBox(newType) ? move.startupFrames : 0;
+        b.endFrame = isOffensiveOrSpecialBox(newType)
             ? (move.startupFrames + std::max(0, move.activeFrames - 1)) : 999;
-        b.damage = move.damage;
+        b.damage = isOffensiveOrSpecialBox(newType) ? move.damage : 0;
+        b.guardDamage = isOffensiveOrSpecialBox(newType) ? move.guardDamage : 0;
         b.stun = move.stun;
         b.blockStun = move.blockStun;
         vec->push_back(std::move(b));
@@ -1452,11 +1718,19 @@ void FightingCharacterWorkspace::renderBoxList(win::Fighting::MoveData& move) {
 
     for (std::size_t i = 0; i < vec->size(); ++i) {
         const auto& b = (*vec)[i];
-        const std::string label = b.id + "  [" + std::to_string(b.startFrame) + "-" +
-                                  std::to_string(b.endFrame) + "]";
+        const sf::Color c = boxColor(b.type);
+        ImGui::PushID(static_cast<int>(i));
+        ImGui::ColorButton("##sw", ImVec4(c.r / 255.f, c.g / 255.f, c.b / 255.f, b.active ? 1.f : 0.35f),
+                           ImGuiColorEditFlags_NoTooltip | ImGuiColorEditFlags_NoPicker, ImVec2(10.f, 10.f));
+        ImGui::SameLine();
+        const std::string label = b.id + "  [" + hitboxTypeName(b.type) + "]  [" +
+                                  std::to_string(b.startFrame) + "-" +
+                                  std::to_string(b.endFrame) + "]" +
+                                  (b.active ? "" : " [OFF]");
         if (ImGui::Selectable(label.c_str(), m_selectedBoxIndex == static_cast<int>(i))) {
             m_selectedBoxIndex = static_cast<int>(i);
         }
+        ImGui::PopID();
     }
 
     if (auto* b = selectedBox()) {
@@ -1468,18 +1742,96 @@ void FightingCharacterWorkspace::renderBoxList(win::Fighting::MoveData& move) {
             b->id = idBuf.data();
             ch = true;
         }
-        ch |= ImGui::DragFloat2("Offset (X,Y)", &b->offset.x, 1.f);
-        ch |= ImGui::DragFloat2("Taille (W,H)", &b->bounds.size.x, 1.f, 2.f, 500.f);
+        int typeIdx = static_cast<int>(b->type);
+        if (ImGui::Combo("Type (HitboxType)", &typeIdx, kHitboxTypeNames, kHitboxTypeCount)) {
+            b->type = static_cast<win::Fighting::HitboxType>(typeIdx);
+            ch = true;
+        }
+        ch |= ImGui::Checkbox("Active", &b->active);
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(100.f);
+        ch |= ImGui::DragInt("Priorité box", &b->priority, 1.f, -20, 100);
+
+        const float dragSpeed = m_snapEnabled ? m_gridStep : 0.5f;
+        ch |= ImGui::DragFloat2("Offset (X,Y)", &b->offset.x, dragSpeed);
+        ch |= ImGui::DragFloat2("Taille (W,H)", &b->bounds.size.x, dragSpeed, 2.f, 500.f);
         ch |= ImGui::DragInt("Frame début", &b->startFrame, 1.f, 0, 300);
         ch |= ImGui::DragInt("Frame fin", &b->endFrame, 1.f, 0, 999);
-        if (b->type == win::Fighting::HitboxType::Hitbox) {
+
+        if (isOffensiveOrSpecialBox(b->type)) {
+            ImGui::Separator();
+            ImGui::TextUnformatted("Impact (IKEMEN / Fighter Factory)");
             ch |= ImGui::DragInt("Dégâts box", &b->damage, 1.f, 0, 1000);
+            ch |= ImGui::DragInt("Guard damage box", &b->guardDamage, 1.f, 0, 500);
             ch |= ImGui::DragInt("Hitstun box", &b->stun, 1.f, 0, 120);
             ch |= ImGui::DragInt("Blockstun box", &b->blockStun, 1.f, 0, 120);
             ch |= ImGui::DragFloat("Pushback", &b->pushback, 1.f, 0.f, 200.f);
             ch |= ImGui::DragFloat2("Hit velocity", &b->hitVelocity.x, 0.25f);
+
+            ImGui::Separator();
+            ch |= comboOrTextField("hitSpark", b->hitSpark, vfxIds, "ex: spark_heavy");
+            ch |= comboOrTextField("hitSound", b->hitSound, audioIds, "ex: sfx_hit_hard");
+            ch |= comboOrTextField("hitEffect", b->hitEffect, vfxIds, "ex: fx_slash");
+            if (ImGui::SmallButton("Test son")) triggerTestSound(b->hitSound);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Test spark")) triggerTestEffect(b->hitSpark);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Test effect")) triggerTestEffect(b->hitEffect);
         }
-        if (ImGui::Button("Supprimer cette box")) {
+
+        if (ImGui::CollapsingHeader("Propriétés box (flags)")) {
+            int mask = static_cast<int>(b->properties);
+            for (const auto& prop : kMoveProperties) {
+                bool set = (mask & static_cast<int>(prop.flag)) != 0;
+                if (ImGui::Checkbox((std::string(prop.label) + "##bprop").c_str(), &set)) {
+                    if (set) mask |= static_cast<int>(prop.flag);
+                    else mask &= ~static_cast<int>(prop.flag);
+                    b->properties = static_cast<win::Fighting::MoveProperty>(mask);
+                    ch = true;
+                }
+            }
+        }
+
+        if (ImGui::CollapsingHeader("Custom Data box (clé / valeur)")) {
+            ImGui::SetNextItemWidth(110.f);
+            ImGui::InputTextWithHint("##bck", "clé", m_boxCustomKey.data(), m_boxCustomKey.size());
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(130.f);
+            ImGui::InputTextWithHint("##bcv", "valeur", m_boxCustomVal.data(), m_boxCustomVal.size());
+            ImGui::SameLine();
+            if (ImGui::Button("+##bcustom") && m_boxCustomKey[0] != '\0') {
+                b->customData[m_boxCustomKey.data()] = m_boxCustomVal.data();
+                ch = true;
+            }
+            std::vector<std::string> keys;
+            keys.reserve(b->customData.size());
+            for (const auto& [k, _] : b->customData) keys.push_back(k);
+            std::sort(keys.begin(), keys.end());
+            std::string eraseKey;
+            for (const auto& k : keys) {
+                ImGui::PushID(("bcd_" + k).c_str());
+                ImGui::Text("%s", k.c_str());
+                ImGui::SameLine(110.f);
+                std::array<char, 128> vbuf{};
+                copyBuf(vbuf, b->customData[k]);
+                ImGui::SetNextItemWidth(170.f);
+                if (ImGui::InputText("##val", vbuf.data(), vbuf.size())) {
+                    b->customData[k] = vbuf.data();
+                    ch = true;
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("X")) eraseKey = k;
+                ImGui::PopID();
+            }
+            if (!eraseKey.empty()) {
+                b->customData.erase(eraseKey);
+                ch = true;
+            }
+        }
+
+        ImGui::Spacing();
+        if (ImGui::Button("Supprimer cette box (Suppr)")) {
+            pushHistory("Suppression box");
             vec->erase(vec->begin() + m_selectedBoxIndex);
             m_selectedBoxIndex = -1;
             ch = true;
@@ -1487,7 +1839,7 @@ void FightingCharacterWorkspace::renderBoxList(win::Fighting::MoveData& move) {
         if (ch) m_dirty = true;
     }
     ImGui::Spacing();
-    ImGui::TextDisabled("Astuce : déplacez et redimensionnez (4 coins) les boxes\ndirectement dans la vue centrale.");
+    ImGui::TextDisabled("Astuce : glissez une box pour la déplacer, tirez ses 4 coins\nfins pour la redimensionner (snap grille actif si coché).");
 }
 
 void FightingCharacterWorkspace::renderAudioVfxTab(win::Fighting::MoveData& move) {
@@ -1524,6 +1876,116 @@ void FightingCharacterWorkspace::renderAudioVfxTab(win::Fighting::MoveData& move
     vfxRow("hitEffect", move.hitEffect);
     vfxRow("blockEffect", move.blockEffect);
     vfxRow("endEffect", move.endEffect);
+    ImGui::TextDisabled("Le hitSpark par impact se configure par box dans l'onglet Boxes.");
+
+    ImGui::Separator();
+    if (ImGui::CollapsingHeader("Données custom du coup (IKEMEN / FF)")) {
+        ImGui::TextUnformatted("Strings (customData)");
+        ImGui::SetNextItemWidth(110.f);
+        ImGui::InputTextWithHint("##mck", "clé", m_moveCustomKey.data(), m_moveCustomKey.size());
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(130.f);
+        ImGui::InputTextWithHint("##mcv", "valeur", m_moveCustomVal.data(), m_moveCustomVal.size());
+        ImGui::SameLine();
+        if (ImGui::Button("+##mcustom") && m_moveCustomKey[0] != '\0') {
+            move.customData[m_moveCustomKey.data()] = m_moveCustomVal.data();
+            ch = true;
+        }
+        {
+            std::vector<std::string> keys;
+            keys.reserve(move.customData.size());
+            for (const auto& [k, _] : move.customData) keys.push_back(k);
+            std::sort(keys.begin(), keys.end());
+            std::string eraseKey;
+            for (const auto& k : keys) {
+                ImGui::PushID(("mcd_" + k).c_str());
+                ImGui::Text("%s", k.c_str());
+                ImGui::SameLine(110.f);
+                std::array<char, 128> vbuf{};
+                copyBuf(vbuf, move.customData[k]);
+                ImGui::SetNextItemWidth(170.f);
+                if (ImGui::InputText("##val", vbuf.data(), vbuf.size())) {
+                    move.customData[k] = vbuf.data();
+                    ch = true;
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("X")) eraseKey = k;
+                ImGui::PopID();
+            }
+            if (!eraseKey.empty()) {
+                move.customData.erase(eraseKey);
+                ch = true;
+            }
+        }
+
+        ImGui::Separator();
+        ImGui::TextUnformatted("Floats (customFloats)");
+        ImGui::SetNextItemWidth(110.f);
+        ImGui::InputTextWithHint("##mfk", "clé", m_moveFloatKey.data(), m_moveFloatKey.size());
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(130.f);
+        ImGui::DragFloat("##mfv", &m_moveFloatVal, 0.1f);
+        ImGui::SameLine();
+        if (ImGui::Button("+##mfloat") && m_moveFloatKey[0] != '\0') {
+            move.customFloats[m_moveFloatKey.data()] = m_moveFloatVal;
+            ch = true;
+        }
+        {
+            std::vector<std::string> keys;
+            keys.reserve(move.customFloats.size());
+            for (const auto& [k, _] : move.customFloats) keys.push_back(k);
+            std::sort(keys.begin(), keys.end());
+            std::string eraseKey;
+            for (const auto& k : keys) {
+                ImGui::PushID(("mcf_" + k).c_str());
+                ImGui::Text("%s", k.c_str());
+                ImGui::SameLine(110.f);
+                ImGui::SetNextItemWidth(170.f);
+                ch |= ImGui::DragFloat("##val", &move.customFloats[k], 0.1f);
+                ImGui::SameLine();
+                if (ImGui::SmallButton("X")) eraseKey = k;
+                ImGui::PopID();
+            }
+            if (!eraseKey.empty()) {
+                move.customFloats.erase(eraseKey);
+                ch = true;
+            }
+        }
+
+        ImGui::Separator();
+        ImGui::TextUnformatted("Ints (customInts)");
+        ImGui::SetNextItemWidth(110.f);
+        ImGui::InputTextWithHint("##mik", "clé", m_moveIntKey.data(), m_moveIntKey.size());
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(130.f);
+        ImGui::DragInt("##miv", &m_moveIntVal, 1.f);
+        ImGui::SameLine();
+        if (ImGui::Button("+##mint") && m_moveIntKey[0] != '\0') {
+            move.customInts[m_moveIntKey.data()] = m_moveIntVal;
+            ch = true;
+        }
+        {
+            std::vector<std::string> keys;
+            keys.reserve(move.customInts.size());
+            for (const auto& [k, _] : move.customInts) keys.push_back(k);
+            std::sort(keys.begin(), keys.end());
+            std::string eraseKey;
+            for (const auto& k : keys) {
+                ImGui::PushID(("mci_" + k).c_str());
+                ImGui::Text("%s", k.c_str());
+                ImGui::SameLine(110.f);
+                ImGui::SetNextItemWidth(170.f);
+                ch |= ImGui::DragInt("##val", &move.customInts[k], 1.f);
+                ImGui::SameLine();
+                if (ImGui::SmallButton("X")) eraseKey = k;
+                ImGui::PopID();
+            }
+            if (!eraseKey.empty()) {
+                move.customInts.erase(eraseKey);
+                ch = true;
+            }
+        }
+    }
 
     ImGui::Separator();
     if (ImGui::CollapsingHeader("Table globale sons du personnage")) {
@@ -1646,11 +2108,17 @@ void FightingCharacterWorkspace::renderLivePanels() {
             m_livePaused = true;
             stepLiveSimulation(kFixedDt);
         }
+        if (ImGui::Button("Actualiser modifs (Sync)", ImVec2(-1.f, 0.f))) {
+            syncLiveCharacter(false);
+        }
         if (ImGui::Button("Reset Round", ImVec2(-1.f, 0.f))) {
+            syncLiveCharacter(true);
             m_liveManager.resetRound();
-            m_liveLastEvent = "Round réinitialisé.";
+            m_liveLastEvent = "Round réinitialisé avec vos dernières modifications.";
         }
         ImGui::Checkbox("Afficher Hit/Hurt/Pushbox", &m_liveShowBoxes);
+        ImGui::Checkbox("Afficher silhouette guide", &m_showSilhouette);
+        ImGui::SliderFloat("Décalage sol (px)", &m_liveGroundOffset, -20.f, 40.f, "%.0f px");
         ImGui::Combo("Mannequin P2", &m_dummyMode, kDummyModeNames, 5);
         ImGui::Separator();
         ImGui::TextDisabled("Clavier P1 :");

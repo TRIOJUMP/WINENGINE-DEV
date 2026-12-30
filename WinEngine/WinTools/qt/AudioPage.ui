@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>AudioPage</class>
+ <widget class="QWidget" name="AudioPage">
+  <layout class="QVBoxLayout" name="audioLayout">
+   <property name="leftMargin"><number>16</number></property>
+   <property name="topMargin"><number>16</number></property>
+   <property name="rightMargin"><number>16</number></property>
+   <property name="bottomMargin"><number>16</number></property>
+   <item><widget class="QLabel" name="audioTitle"><property name="text"><string>Studio Audio — WinEngine AudioManager</string></property><property name="styleSheet"><string notr="true">font-size: 22px; font-weight: 700;</string></property></widget></item>
+   <item>
+    <widget class="QTabWidget" name="audioTabs">
+     <widget class="QWidget" name="audioPreviewTab">
+      <attribute name="title"><string>Aperçu rapide</string></attribute>
+      <layout class="QVBoxLayout" name="audioPreviewLayout">
+       <item>
+        <layout class="QHBoxLayout" name="audioToolbar">
+         <item><widget class="QPushButton" name="openAudioButton"><property name="text"><string>Ouvrir audio…</string></property></widget></item>
+         <item><widget class="QPushButton" name="playAudioButton"><property name="text"><string>Lecture</string></property></widget></item>
+         <item><widget class="QPushButton" name="stopAudioButton"><property name="text"><string>Stop</string></property></widget></item>
+         <item><widget class="QCheckBox" name="reverseAudioCheck"><property name="text"><string>Reverse (aperçu inversé)</string></property></widget></item>
+        </layout>
+       </item>
+       <item><widget class="QLabel" name="audioFileLabel"><property name="text"><string>Aucun fichier audio chargé.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+       <item><widget class="QWidget" name="waveformHost" native="true"/></item>
+       <item><widget class="QLabel" name="audioStatusLabel"><property name="text"><string>Cliquez sur la forme d’onde pour déplacer la tête de lecture.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+       <item><spacer name="audioSpacer"><property name="orientation"><enum>Qt::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property></spacer></item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="audioBankTab">
+      <attribute name="title"><string>Banque &amp; traitement</string></attribute>
+      <layout class="QVBoxLayout" name="audioBankLayout">
+       <item>
+        <layout class="QHBoxLayout" name="audioBankToolbar">
+         <item><widget class="QPushButton" name="newAudioBankButton"><property name="text"><string>Nouvelle banque</string></property></widget></item>
+         <item><widget class="QPushButton" name="openAudioBankButton"><property name="text"><string>Ouvrir banque…</string></property></widget></item>
+         <item><widget class="QPushButton" name="saveAudioBankButton"><property name="text"><string>Enregistrer</string></property></widget></item>
+         <item><widget class="QPushButton" name="saveAsAudioBankButton"><property name="text"><string>Enregistrer sous…</string></property></widget></item>
+         <item><widget class="QPushButton" name="addAudioBankEntryButton"><property name="text"><string>Ajouter audio…</string></property></widget></item>
+         <item><widget class="QPushButton" name="removeAudioBankEntryButton"><property name="text"><string>Retirer</string></property></widget></item>
+        </layout>
+       </item>
+       <item><widget class="QLabel" name="audioBankStatusLabel"><property name="text"><string>Créez ou ouvrez une banque pour référencer et traiter des sons.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+       <item>
+        <widget class="QSplitter" name="audioBankSplitter">
+         <property name="orientation"><enum>Qt::Horizontal</enum></property>
+         <widget class="QListWidget" name="audioBankEntryList"/>
+         <widget class="QWidget" name="audioBankInspector">
+          <property name="minimumSize"><size><width>380</width><height>0</height></size></property>
+          <layout class="QVBoxLayout" name="audioBankInspectorLayout">
+           <item><widget class="QLabel" name="audioBankEntryTitle"><property name="text"><string>Sélectionnez une entrée</string></property><property name="styleSheet"><string notr="true">font-size: 18px; font-weight: 700;</string></property></widget></item>
+           <item>
+            <layout class="QFormLayout" name="audioBankPropertiesLayout">
+             <item row="0" column="0"><widget class="QLabel" name="audioTrimStartLabel"><property name="text"><string>Trim début (s)</string></property></widget></item>
+             <item row="0" column="1"><widget class="QDoubleSpinBox" name="audioTrimStartSpinBox"><property name="decimals"><number>3</number></property><property name="maximum"><double>100000.000000000000000</double></property></widget></item>
+             <item row="1" column="0"><widget class="QLabel" name="audioTrimEndLabel"><property name="text"><string>Trim fin (s, 0=fin)</string></property></widget></item>
+             <item row="1" column="1"><widget class="QDoubleSpinBox" name="audioTrimEndSpinBox"><property name="decimals"><number>3</number></property><property name="maximum"><double>100000.000000000000000</double></property></widget></item>
+             <item row="2" column="0"><widget class="QLabel" name="audioFadeInLabel"><property name="text"><string>Fondu entrant (s)</string></property></widget></item>
+             <item row="2" column="1"><widget class="QDoubleSpinBox" name="audioFadeInSpinBox"><property name="decimals"><number>3</number></property><property name="maximum"><double>100000.000000000000000</double></property></widget></item>
+             <item row="3" column="0"><widget class="QLabel" name="audioFadeOutLabel"><property name="text"><string>Fondu sortant (s)</string></property></widget></item>
+             <item row="3" column="1"><widget class="QDoubleSpinBox" name="audioFadeOutSpinBox"><property name="decimals"><number>3</number></property><property name="maximum"><double>100000.000000000000000</double></property></widget></item>
+             <item row="4" column="0"><widget class="QLabel" name="audioGainLabel"><property name="text"><string>Gain</string></property></widget></item>
+             <item row="4" column="1"><widget class="QDoubleSpinBox" name="audioGainSpinBox"><property name="decimals"><number>2</number></property><property name="minimum"><double>0.050000000000000</double></property><property name="maximum"><double>4.000000000000000</double></property><property name="value"><double>1.000000000000000</double></property></widget></item>
+             <item row="5" column="0"><widget class="QLabel" name="audioVolumeLabel"><property name="text"><string>Volume</string></property></widget></item>
+             <item row="5" column="1"><widget class="QDoubleSpinBox" name="audioVolumeSpinBox"><property name="decimals"><number>2</number></property><property name="maximum"><double>2.000000000000000</double></property><property name="value"><double>1.000000000000000</double></property></widget></item>
+             <item row="6" column="0"><widget class="QLabel" name="audioPitchLabel"><property name="text"><string>Pitch</string></property></widget></item>
+             <item row="6" column="1"><widget class="QDoubleSpinBox" name="audioPitchSpinBox"><property name="decimals"><number>2</number></property><property name="minimum"><double>0.100000000000000</double></property><property name="maximum"><double>4.000000000000000</double></property><property name="value"><double>1.000000000000000</double></property></widget></item>
+             <item row="7" column="0"><widget class="QLabel" name="audioPanLabel"><property name="text"><string>Pan stéréo</string></property></widget></item>
+             <item row="7" column="1"><widget class="QDoubleSpinBox" name="audioPanSpinBox"><property name="decimals"><number>2</number></property><property name="minimum"><double>-1.000000000000000</double></property><property name="maximum"><double>1.000000000000000</double></property></widget></item>
+             <item row="8" column="0"><widget class="QLabel" name="audioEffectLabel"><property name="text"><string>Effet WinEngine</string></property></widget></item>
+             <item row="8" column="1"><widget class="QComboBox" name="audioEffectComboBox"><item><property name="text"><string>None</string></property></item><item><property name="text"><string>Lowpass</string></property></item><item><property name="text"><string>Highpass</string></property></item><item><property name="text"><string>Bandpass</string></property></item><item><property name="text"><string>Reverb</string></property></item><item><property name="text"><string>Delay</string></property></item><item><property name="text"><string>Echo</string></property></item><item><property name="text"><string>Flanger</string></property></item><item><property name="text"><string>Chorus</string></property></item><item><property name="text"><string>Underwater</string></property></item><item><property name="text"><string>Phone</string></property></item><item><property name="text"><string>Distortion</string></property></item><item><property name="text"><string>Tremolo</string></property></item><item><property name="text"><string>Bitcrusher</string></property></item><item><property name="text"><string>Robot</string></property></item><item><property name="text"><string>AutoWah</string></property></item><item><property name="text"><string>BassBoost</string></property></item></widget></item>
+             <item row="9" column="0"><widget class="QLabel" name="audioReverseLabel"><property name="text"><string>Traitements export</string></property></widget></item>
+             <item row="9" column="1"><layout class="QHBoxLayout" name="audioProcessingLayout"><item><widget class="QCheckBox" name="audioReverseCheckBox"><property name="text"><string>Reverse</string></property></widget></item><item><widget class="QCheckBox" name="audioNormalizeCheckBox"><property name="text"><string>Normaliser</string></property></widget></item><item><widget class="QCheckBox" name="audioBakePitchCheckBox"><property name="text"><string>Pitch cuit</string></property><property name="checked"><bool>true</bool></property></widget></item><item><widget class="QCheckBox" name="audioBakeEffectCheckBox"><property name="text"><string>Effet cuit</string></property><property name="checked"><bool>true</bool></property></widget></item></layout></item>
+             <item row="10" column="0"><widget class="QLabel" name="audioCategoryLabel"><property name="text"><string>Catégorie</string></property></widget></item>
+             <item row="10" column="1"><widget class="QComboBox" name="audioCategoryComboBox"><item><property name="text"><string>Music</string></property></item><item><property name="text"><string>SFX</string></property></item><item><property name="text"><string>Voice</string></property></item><item><property name="text"><string>UI</string></property></item><item><property name="text"><string>Ambient</string></property></item></widget></item>
+             <item row="11" column="0"><widget class="QLabel" name="audioLoopLabel"><property name="text"><string>Lecture runtime</string></property></widget></item>
+             <item row="11" column="1"><layout class="QHBoxLayout" name="audioLoopSettings"><item><widget class="QCheckBox" name="audioLoopCheckBox"><property name="text"><string>Loop</string></property></widget></item><item><widget class="QCheckBox" name="audioLoopPointsCheckBox"><property name="text"><string>Loop points</string></property></widget></item></layout></item>
+             <item row="12" column="0"><widget class="QLabel" name="audioLoopStartLabel"><property name="text"><string>Loop start / end (s)</string></property></widget></item>
+             <item row="12" column="1"><layout class="QHBoxLayout" name="audioLoopPoints"><item><widget class="QDoubleSpinBox" name="audioLoopStartSpinBox"><property name="decimals"><number>3</number></property><property name="maximum"><double>100000.0</double></property></widget></item><item><widget class="QDoubleSpinBox" name="audioLoopEndSpinBox"><property name="decimals"><number>3</number></property><property name="maximum"><double>100000.0</double></property></widget></item></layout></item>
+             <item row="13" column="0"><widget class="QLabel" name="audioEffectMixLabel"><property name="text"><string>Effect mix</string></property></widget></item>
+             <item row="13" column="1"><widget class="QDoubleSpinBox" name="audioEffectMixSpinBox"><property name="decimals"><number>2</number></property><property name="maximum"><double>1.0</double></property><property name="value"><double>0.5</double></property></widget></item>
+            </layout>
+           </item>
+           <item>
+            <layout class="QHBoxLayout" name="audioBankActionsLayout">
+             <item><widget class="QPushButton" name="previewAudioBankEntryButton"><property name="text"><string>Écouter</string></property></widget></item>
+             <item><widget class="QPushButton" name="exportAudioBankEntryButton"><property name="text"><string>Exporter traité…</string></property></widget></item>
+             <item><widget class="QPushButton" name="replaceAudioBankEntryButton"><property name="text"><string>Appliquer et remplacer…</string></property></widget></item>
+            </layout>
+           </item>
+           <item><widget class="QLabel" name="audioExportStatusLabel"><property name="text"><string>Les traitements sont appliqués à l’export WAV/OGG/FLAC, sans modifier la source.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+          </layout>
+         </widget>
+        </widget>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="audioSynthGroup">
+         <property name="title"><string>Generate a sound effect (WinTools synthesizer)</string></property>
+         <layout class="QGridLayout" name="audioSynthLayout">
+          <item row="0" column="0"><widget class="QLabel" name="audioSynthWaveLabel"><property name="text"><string>Wave</string></property></widget></item>
+          <item row="0" column="1"><widget class="QComboBox" name="audioSynthWaveComboBox"><item><property name="text"><string>Sine</string></property></item><item><property name="text"><string>Square</string></property></item><item><property name="text"><string>Triangle</string></property></item><item><property name="text"><string>Saw</string></property></item><item><property name="text"><string>Noise</string></property></item></widget></item>
+          <item row="0" column="2"><widget class="QLabel" name="audioSynthStartFrequencyLabel"><property name="text"><string>Start Hz</string></property></widget></item><item row="0" column="3"><widget class="QDoubleSpinBox" name="audioSynthStartFrequencySpinBox"><property name="minimum"><double>40.0</double></property><property name="maximum"><double>3000.0</double></property><property name="value"><double>440.0</double></property></widget></item>
+          <item row="1" column="0"><widget class="QLabel" name="audioSynthEndFrequencyLabel"><property name="text"><string>End Hz</string></property></widget></item><item row="1" column="1"><widget class="QDoubleSpinBox" name="audioSynthEndFrequencySpinBox"><property name="minimum"><double>40.0</double></property><property name="maximum"><double>3000.0</double></property><property name="value"><double>220.0</double></property></widget></item>
+          <item row="1" column="2"><widget class="QLabel" name="audioSynthDurationLabel"><property name="text"><string>Duration (s)</string></property></widget></item><item row="1" column="3"><widget class="QDoubleSpinBox" name="audioSynthDurationSpinBox"><property name="minimum"><double>0.05</double></property><property name="maximum"><double>3.0</double></property><property name="value"><double>0.35</double></property></widget></item>
+          <item row="2" column="0"><widget class="QLabel" name="audioSynthAmplitudeLabel"><property name="text"><string>Amplitude / decay</string></property></widget></item><item row="2" column="1"><widget class="QDoubleSpinBox" name="audioSynthAmplitudeSpinBox"><property name="minimum"><double>0.05</double></property><property name="maximum"><double>1.0</double></property><property name="value"><double>0.65</double></property></widget></item><item row="2" column="2"><widget class="QDoubleSpinBox" name="audioSynthDecaySpinBox"><property name="maximum"><double>12.0</double></property><property name="value"><double>3.0</double></property></widget></item><item row="2" column="3"><widget class="QCheckBox" name="audioSynthAddToBankCheckBox"><property name="text"><string>Add to bank</string></property><property name="checked"><bool>true</bool></property></widget></item>
+          <item row="3" column="0" colspan="4"><widget class="QPushButton" name="generateSynthAudioButton"><property name="text"><string>Generate and save WAV…</string></property></widget></item>
+         </layout>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

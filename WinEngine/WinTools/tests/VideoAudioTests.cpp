@@ -50,13 +50,16 @@ static void testTransitions(AudioManager& audio, Video::VideoManager& videos, Re
         CHECK(transition.playVideo(t, [&] { ++cuts; }, [&] { ++done; }));
         CHECK(transition.isPlaying() && p->isMuted());
 
+        sf::RenderTexture composite({64u, 64u});
+        composite.clear(sf::Color::Green);
+        p->draw(composite, sf::FloatRect({0.f, 0.f}, {64.f, 64.f}), Video::VideoFit::Stretch);
+        composite.display();
+        const sf::Image screen = composite.getTexture().copyToImage();
+        CHECK(screen.getPixel({5, 32}).g > 200 && screen.getPixel({58, 32}).r > 200);
+
         window.clear(sf::Color::Green);
         transition.render(window);
-        sf::Texture shot;
-        CHECK(shot.resize(window.getSize()));
-        shot.update(window);
-        const sf::Image screen = shot.copyToImage();
-        CHECK(screen.getPixel({5, 32}).g > 200 && screen.getPixel({58, 32}).r > 200);   // le jeu reste visible
+        window.display();
 
         auto last = std::chrono::steady_clock::now();
         const auto end = last + std::chrono::seconds(3);

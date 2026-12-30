@@ -234,13 +234,13 @@ ctest --test-dir build --output-on-failure</code></pre>
       <ul>
         <li><b>Accueil</b> reste toujours présent et accessible via <kbd>Esc</kbd> (si le Test Live Fighter est actif, <kbd>Esc</kbd> quitte d’abord le mode Live).</li>
         <li>Tous les viewports utilisent <code>drawAdaptiveViewportGrid()</code> et <code>drawViewportOriginLabels()</code> : fond sombre unifié (<code>#151B24</code>), grille mineure/majeure (toutes les 5 lignes) dont le pas double automatiquement au dézoom, axe X rouge, axe Y bleu et repère <code>0,0</code> jaune.</li>
-        <li>Navigation commune : clic molette ou <kbd>Espace</kbd> + glisser pour déplacer la vue, molette pour zoomer autour du pointeur.</li>
+        <li>Navigation commune : clic droit / molette ou <kbd>Espace</kbd> + glisser pour déplacer la vue, molette pour zoomer autour du pointeur, <kbd>Home</kbd> pour recentrer et widget <b>Snap grille</b> partagé (<code>1</code> à <code>64 px</code>).</li>
       </ul>
     </section>
 
     <section class="section" id="animation">
-      <h2><span class="num">05</span>Atelier Animation &amp; Add frame</h2>
-      <p>L’atelier Animation est découpé en 3 onglets dans le panneau gauche : <b>Image &amp; Frames</b>, <b>Cutter</b> et <b>Palettes</b>.</p>
+      <h2><span class="num">05</span>Atelier Animation, Galerie &amp; Multi-clips</h2>
+      <p>L’atelier Animation est découpé en 4 onglets dans le panneau gauche : <b>Image &amp; Frames</b>, <b>Galerie</b> (toutes vos images chargées conservées sans écrasement), <b>Cutter</b> (caméra indépendante zoom/pan/<kbd>Home</kbd>) et <b>Palettes</b>. Les <b>Clips du projet</b> permettent de gérer plusieurs animations, et la navigation fonctionne même sur canevas vide.</p>
       <ol>
         <li><b>Nouveau (vide)</b> crée un clip vierge sans preset et sans spritesheet. Un bouton secondaire <i>Exemple Idle</i> reste disponible sur l’Accueil et dans <i>Fichier</i>.</li>
         <li><b>Charger spritesheet…</b> ouvre une image PNG, BMP, JPG, JPEG, TGA, GIF, PSD, HDR ou PIC, extrait automatiquement sa palette et prépare le Cutter.</li>
@@ -301,15 +301,15 @@ window.draw(sprite, states);</code></pre>
     <section class="section" id="ateliers">
       <h2><span class="num">09</span>Entité, FightingCharacter &amp; Niveau Tiled</h2>
       <div class="grid3">
-        <div class="tile"><b>Entité (.wtentity.json)</b>Assemble un clip d’animation, un <code>FightingCharacter</code> optionnel, des sons, des VFX et des propriétés libres.</div>
-        <div class="tile"><b>FightingCharacter</b>Démarre vierge (0 coup, stats neutres) avec bouton optionnel <i>+ Pack exemple</i>. Édition frame data/hitboxes et <b>Test Live 60 Hz</b>.</div>
-        <div class="tile"><b>Niveau Tiled (.tmx)</b>Centré sur <code>(0, 0)</code> à l’ouverture avec boutons <b>Centrer (0,0)</b>, <b>Recadrer la carte</b> et <b>Recharger depuis Tiled</b>.</div>
+        <div class="tile"><b>Entité (.wtentity.json)</b>Éditeur d’objets non-combattants (PNJ, ennemis platformer, coffres, plateformes, triggers) avec archétypes, colliders déplaçables (Snap grille) et pont optionnel replié vers <code>FightingCharacter</code>.</div>
+        <div class="tile"><b>FightingCharacter</b>8 types de <code>HitboxType</code> distincts, rendu translucide affiné, poignées fines, Snap grille, zoom curseur/<kbd>Home</kbd>, champs IKEMEN/FF (<code>hitSpark</code>, <code>hitSound</code>, <code>hitEffect</code>, <code>guardDamage</code>, <code>priority</code>, <code>properties</code>, <code>customData</code>) et <b>Test Live 60 Hz</b>.</div>
+        <div class="tile"><b>Niveau Tiled &amp; Donjon</b>Outils <code>MapLoader</code> (collisions, debug overlay, inspecteur d’objets, entités déplaçables), assemblage manuel de salles (drag, ±90°, aimantation portes, Snap grille) et générateur procédural <code>win::Dungeon</code>.</div>
       </div>
     </section>
 
     <section class="section" id="connecteurs">
       <h2><span class="num">10</span>Connecteurs Audio &amp; Particules</h2>
-      <p><b>Banque Audio</b> (<code>.audiobank.json</code>) référence vos fichiers <code>.wav</code>, <code>.ogg</code>, <code>.flac</code> et <code>.mp3</code> avec catégories, volume, pitch, pan, boucles et écoute via <code>win::AudioManager</code>. L’atelier <b>Particules / VFX</b> pilote les émetteurs natifs <code>win::Effects::ParticleSystem</code> sur la même grille adaptative.</p>
+      <p><b>Banque Audio</b> (<code>.audiobank.json</code>) référence vos fichiers <code>.wav</code>, <code>.ogg</code>, <code>.flac</code> et <code>.mp3</code> avec catégories, volume, pitch, pan, boucles et écoute via <code>win::AudioManager</code>. L’atelier <b>Particules / VFX</b> pilote <code>win::Effects::ParticleSystem</code> en pause par défaut avec contrôles <b>Play / Pause / Rejouer / Stop</b>, position d’émetteur déplaçable à la souris, gizmo de zone et <b>Snap grille</b>.</p>
     </section>
 
     <section class="section" id="cpp">
@@ -427,7 +427,7 @@ if (!loadSheet(*selectedPath)) {
     </section>
 
     <div class="footer">
-      WinTools · Guide développeur français · Mis à jour le 28 décembre 2026 pour refléter la navigation par onglets persistants, la grille unifiée centrée sur (0,0), « Nouveau » vierge, <i>Add frame</i>, <code>SpriteSheetCutter</code> natif et les palettes automatiques <code>.wtpal.json</code>.
+      WinTools · Guide développeur français · Mis à jour le 30 décembre 2026 (assemblage manuel Tiled &amp; sauvegarde <code>.wtlayout.json</code>, Studio Audio avec édition/export/synthé/visualiseur bas-droite, FightingCharacter silhouette masquable + alignement sol &amp; Sync Live, Studio Données &amp; Custom <code>.wtdata.json</code>, panneau global Historique <code>Ctrl+H</code> &amp; raccourcis Undo/Redo réparés partout).
     </div>
   </main>
 </div>

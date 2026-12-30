@@ -16,7 +16,8 @@ enum class WinToolsDestination {
     Entity,
     FightingCharacter,
     AudioBank,
-    Particles
+    Particles,
+    DataStudio
 };
 
 inline const char* destinationTabLabel(WinToolsDestination dest) noexcept {
@@ -28,12 +29,13 @@ inline const char* destinationTabLabel(WinToolsDestination dest) noexcept {
     case WinToolsDestination::FightingCharacter: return "FightingCharacter";
     case WinToolsDestination::AudioBank: return "Banque Audio";
     case WinToolsDestination::Particles: return "Particules / VFX";
+    case WinToolsDestination::DataStudio: return "Donnees & Custom";
     }
     return "Accueil";
 }
 
 // Fichiers déposés depuis l'explorateur : le type est déduit du nom.
-enum class DroppedFileKind { Image, TiledMap, Animation, Entity, Fighter, Audio, Particles, Unknown };
+enum class DroppedFileKind { Image, TiledMap, Animation, Entity, Fighter, Audio, Particles, DataStudio, Unknown };
 
 inline DroppedFileKind classifyDroppedFile(const std::filesystem::path& path) {
     std::string name = path.filename().u8string();
@@ -50,6 +52,11 @@ inline DroppedFileKind classifyDroppedFile(const std::filesystem::path& path) {
     if (endsWith(".anim.json") || endsWith(".wta.json")) return DroppedFileKind::Animation;
     if (endsWith(".wtentity.json")) return DroppedFileKind::Entity;
     if (endsWith(".fighter.json")) return DroppedFileKind::Fighter;
+    for (const char* suffix : {".wtdata.json", ".wtdialogue.json", ".wtln.json",
+                               ".wtquest.json", ".wtach.json", ".wttfx.json",
+                               ".wtcustom.json"}) {
+        if (endsWith(suffix)) return DroppedFileKind::DataStudio;
+    }
     for (const char* ext : {".wav", ".ogg", ".flac", ".mp3"}) {
         if (endsWith(ext)) return DroppedFileKind::Audio;
     }
@@ -97,6 +104,7 @@ public:
     void showFightingCharacter() { openTab(WinToolsDestination::FightingCharacter); }
     void showAudioBank() { openTab(WinToolsDestination::AudioBank); }
     void showParticles() { openTab(WinToolsDestination::Particles); }
+    void showDataStudio() { openTab(WinToolsDestination::DataStudio); }
 
 private:
     WinToolsDestination m_current = WinToolsDestination::Home;

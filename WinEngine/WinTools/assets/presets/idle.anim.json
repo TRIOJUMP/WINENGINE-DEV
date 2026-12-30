@@ -1,0 +1,28 @@
+{
+  "format": "wintools.animation",
+  "version": 3,
+  "spriteSheet": "Idle.png",
+  "clipName": "Idle",
+  "tags": ["idle"],
+  "cutter": {
+    "frameWidth": 16,
+    "frameHeight": 16,
+    "rows": 1,
+    "cols": 4,
+    "margin": 0,
+    "padding": 0,
+    "offsetX": 0,
+    "offsetY": 0,
+    "autoDetectByAlpha": false,
+    "alphaThreshold": 10,
+    "removeEmptyFrames": true,
+    "minFrameSize": 4,
+    "mode": 0
+  },
+  "frames": [
+    {"name": "Idle 1", "rect": {"x": 0, "y": 0, "w": 16, "h": 16}, "duration": 0.12, "pivot": [0.5, 1.0], "shapes": []},
+    {"name": "Idle 2", "rect": {"x": 16, "y": 0, "w": 16, "h": 16}, "duration": 0.12, "pivot": [0.5, 1.0], "shapes": []},
+    {"name": "Idle 3", "rect": {"x": 32, "y": 0, "w": 16, "h": 16}, "duration": 0.12, "pivot": [0.5, 1.0], "shapes": []},
+    {"name": "Idle 4", "rect": {"x": 48, "y": 0, "w": 16, "h": 16}, "duration": 0.12, "pivot": [0.5, 1.0], "shapes": []}
+  ]
+}
